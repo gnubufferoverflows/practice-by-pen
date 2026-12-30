@@ -946,7 +946,7 @@
         c.fillStyle = "#fff";
         c.fillRect(0, 0, c.canvas.width, top * k);
         c.fillRect(0, (top + y1 - y0) * k, c.canvas.width, c.canvas.height);
-        footer(c, k, `${e.c.course ? e.c.course + " · " : ""}${e.x.title}`, `Question ${A.q.n}${number ? " · page " + number : ""}`);
+        footer(c, k, `${e.c.course ? e.c.course + " · " : ""}${e.x.title}`, `${Type.say("question", A.q.n)}${number ? " · " + number : ""}`);
       }, { dark: 1, list: z => prints.get(z), size, type });
     });
   }
@@ -995,7 +995,7 @@
     beat();
     try {
       const pages = [], add = async (list, name) => { for (const [i, paint] of list.entries()) { const blob = await paint(2.1, "image/jpeg", pages.length + 1); pages.push({ blob, w: blob.w, h: blob.h, marks: i ? [] : [name] }); await new Promise(r => setTimeout(r)); } };
-      for (const A of e.papers) await add(leaves(e, A), `Question ${A.q.n}${A.q.title ? ": " + A.q.title : ""}`);
+      for (const A of e.papers) await add(leaves(e, A), `${Type.say("question", A.q.n)}${A.q.title ? ": " + A.q.title : ""}`);
       await add(reportPages(e), "Feedback");
       await Host.give(`${Host.slug([e.c.course, e.x.title].filter(Boolean).join(" ")) || "exam"}-${new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)}.pdf`, await Save.pdf(pages, `${e.c.course ? e.c.course + ": " : ""}${e.x.title}`, Type.code(e.c.language)));
       shut();
@@ -1195,7 +1195,7 @@
     if (x.s === "done" && x.p > 0) return ["partly", bad ? `Partly right, look at line ${bad.n}` : "Partly right", HALF];
     if (x.s === "done") return ["wrong", bad && p.kind !== "choice" ? `Look at line ${bad.n}` : "Not right yet", CROSS];
     if (bad) return ["wrong", `Look at line ${bad.n}`, CROSS];
-    return own(u, p, rec).some(l => l.ok === 1) ? ["sofar", "Right so far", TICK] : ["", "Started", ""];
+    return own(u, p, rec).some(l => l.ok === 1) ? ["sofar", "Right so far, not complete", HALF] : ["", "Started", ""];
   }
   function show(n, always) {                            // the notes of one question
     if (!E || (n === now && !always)) return;
@@ -1273,7 +1273,6 @@
       v.solBox.append(make("b", { textContent: v.p.id === v.u.q.n ? "Solution" : "Solution of " + v.p.id }));
       if (v.p.answer) Type.print(v.solBox.appendChild(make("div", { className: "answer" })), v.p.answer);
       Type.print(v.solBox.appendChild(make("div")), v.p.solution);
-      if (v.p.marking) { const m = v.solBox.appendChild(make("div", { className: "marking" }, make("b", { textContent: "How the points are given" }))); Type.print(m, v.p.marking); }
     }
     v.solBox.hidden = false;
     v.sol.setAttribute("aria-expanded", true);
@@ -1396,15 +1395,15 @@
   }
 
   // ---------- turning on the AI: it is only asked after a click, and you see before that where your handwriting goes ----------
-  const GOAL = "It answers here when a good part of a problem is done, if something is clearly wrong, or if you write a question with the Ask pen.";
+  const goal = () => auto() ? "It answers here when a good part of a problem is done, if something is clearly wrong, or if you write a question with the Ask pen." : "It answers here when you press Check now, or if you write a question with the Ask pen.";
   function intro() {
     const box = $("intro"), t = $("intro-text"), go = $("allow"), set = $("link"), on = ai && !allowed() && aiState === "on", none = !ai && aiState === "off" && !Host.claude && !P.alone;
     box.hidden = !on && !none;
     go.hidden = !on;
     set.hidden = !none || S.kind === "server";
     $("alone").hidden = !none;
-    if (on) t.textContent = `An AI can read your handwriting while you work. ${GOAL} ` + (ai.where === "claude" ? "It uses the limits of your own plan, so a window asks you once." : ai.where === "chat" ? "Your pages go to the agent in your chat." : `Your pages go to ${ai.name}${ai.where && ai.where !== ai.name ? ` (${ai.where})` : ""}, and ${/^(localhost|127\.|\[::1\])/.test(ai.where) ? "stay on this computer" : "every check counts for your plan or your bill there"}.`);
-    if (none) t.textContent = S.kind === "server" ? "No AI is connected yet, so there is no feedback. Ask the agent that has set this up to connect one, then reload this page. The hints and solutions work without it." : "If you connect an AI, it can read your handwriting while you work. " + GOAL + " The hints and solutions work without it.";
+    if (on) t.textContent = `An AI can read your handwriting while you work. ${goal()} ` + (ai.where === "claude" ? "It uses the limits of your own plan, so a window asks you once." : ai.where === "chat" ? "Your pages go to the agent in your chat." : `Your pages go to ${ai.name}${ai.where && ai.where !== ai.name ? ` (${ai.where})` : ""}, and ${/^(localhost|127\.|\[::1\])/.test(ai.where) ? "stay on this computer" : "every check counts for your plan or your bill there"}.`);
+    if (none) t.textContent = S.kind === "server" ? "No AI is connected yet, so there is no feedback. Ask the agent that has set this up to connect one, then reload this page. The hints and solutions work without it." : "If you connect an AI, it can read your handwriting while you work. " + goal() + " The hints and solutions work without it.";
     $("ask").hidden = aiState === "off";
     if (aiState === "off" && tool === "ask") pick("pen");
     $("coach").textContent = ai ? "Feedback by " + (ai.where === "chat" ? "the agent in your chat" : ai.name) : "No AI is connected";
@@ -1428,7 +1427,7 @@
       if (ai.where !== "chat") await ai.ask(Coach.READY, { tier: "quick" });
       P.allowed = nameAi();
       remember();
-      if (!silent) toast("Feedback is on. It comes when a good part of a problem is done, or if something is clearly wrong.");
+      if (!silent) toast(auto() ? "Feedback is on. It comes when a good part of a problem is done, or if something is clearly wrong." : "Feedback is on. Press Check now when you want it.");
       if (E) wake(E);
     } catch (x) { const code = failed(x); if (code !== "not_granted") { aiState = aiState === "off" ? "off" : "on"; if (!silent) toast(message(code).replace(/ (Press|then press) Check now[^.]*\./, "")); } }
     $("allow").disabled = false;

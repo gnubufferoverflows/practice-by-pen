@@ -10,7 +10,7 @@ The student will judge the result by two things: do the exams feel like the real
 
 | You can ... | Your way |
 |---|---|
-| run commands **on the student's own computer** (a coding agent in a terminal, an editor or a desktop app) | All steps below. This is the best way: feedback comes by itself, and you can read the work later. |
+| run commands **on the student's own computer** (a coding agent in a terminal, an editor or a desktop app) | All steps below. This is the best way: feedback can come by itself, and you can read the work later. |
 | run commands only **in a sandbox or in the cloud** | Steps 2 to 5 in your sandbox. Then make one file with `python pen.py build` and give it to the student: [docs/other-ways.md](docs/other-ways.md). |
 | only **write text** (a chat without tools) | Steps 2 to 5 without the commands: write the exams as described in [docs/exam-format.md](docs/exam-format.md). Then [docs/other-ways.md](docs/other-ways.md). |
 
@@ -56,7 +56,7 @@ Tell the student the plan in a few lines and go on. Wait only if they have to de
 ## 4. Write the exams
 
 ```
-python pen.py new cell-biology --course "Cell Biology I" --subject biology --level "first year at university" --language English --conditions "closed book, no calculator, 90 minutes"
+python pen.py new cell-biology --course "Cell Biology I" --subject biology --level "first year at university" --language English --conditions "closed book, no calculator"
 ```
 
 This makes `courses/cell-biology/` with `course.md`, `exams/` and `figures/`. The folder `courses/` is private: git ignores it.
@@ -113,7 +113,7 @@ Look up the current name of a good model that reads pictures, because the names 
 
 **Keys:** never ask for a key in the chat, never type or read one. The student runs `python pen.py key` in a terminal of their own. The key is kept in their home folder, outside this repository, and goes only to the address it belongs to.
 
-**Then run `python pen.py test-ai`.** It sends two handwritten lines, one of them with a mistake, and shows whether the AI reads what is really there. Use an AI only if this test is good: wrong feedback is worse than none.
+**Then run `python pen.py test-ai`.** It sends two handwritten lines, one of them with a mistake, and shows whether the AI reads what is really there. Use an AI only if this test is good: wrong feedback is worse than none. With `chat`, start `python pen.py wait` first, in the background or in a second terminal: the test arrives there and you answer it like any request.
 
 Tell the student what a check costs them: it counts for their plan, or they pay for it by use, or it is free on their own computer. Tell them, too, that pictures of their handwriting go to this service. The page asks them before it sends the first one.
 
@@ -128,7 +128,7 @@ Tell the student what a check costs them: it counts for their plan, or they pay 
 Then tell the student in a few lines: how to start the page, which exams there are and in which order to do them, which AI gives the feedback and what it costs, and where the work is saved. And how it works:
 
 - Write with the pen, or with a mouse or a finger. **More space** gives a part more room.
-- Feedback comes by itself after a pause, but only when a good part of the work is done or something is clearly wrong. **Check now** asks for it at once.
+- Feedback comes by itself after a pause, but only when a good part of the work is done or something is clearly wrong. **Check now** asks for it at once. With `chat`, **Automatic feedback** starts switched off, so say that the student presses **Check now**.
 - With the violet pen the student can write a question on the paper, for example "why is this wrong?".
 - Every part has a hint and a solution. **Save as PDF** gives the paper with the writing and the feedback.
 - They can always come back to you and ask about their work.

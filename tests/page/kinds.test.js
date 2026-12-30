@@ -68,7 +68,7 @@ Weil.
 
   // a part is cleared on its own
   await p.clear("part 1.3");
-  is("only this part", (await p.cards()).map(c => c[1]), ["Right", "Right so far", "Not started", "Right so far", "Not started"]);
+  is("only this part", (await p.cards()).map(c => c[1]), ["Right", "Right so far, not complete", "Not started", "Right so far, not complete", "Not started"]);
   is("half points and words of another language", await p.text("#s-2"), /Question 2.*Warum\?/);
   is("messages of the browser", p.logs, []);
   await end("kinds", p, srv);

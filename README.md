@@ -13,7 +13,7 @@ You give your course material to the AI agent you already use. The agent follows
 
 ![A student writes an answer about photosynthesis by hand. After a pause, the first line gets a tick, the second one is marked as wrong, and a note explains the mistake. The student corrects it, and the part is marked as right.](docs/media/write.gif)
 
-Feedback comes when a good part of your answer is done, or when something is clearly wrong. It does not interrupt you after every word.
+Feedback comes when a good part of your answer is done, or when something is clearly wrong. It does not interrupt you after every word. If the agent in your own chat gives the feedback, it starts when you press **Check now**, unless you switch on **Automatic feedback**.
 
 ### Stuck? Write your question on the paper
 

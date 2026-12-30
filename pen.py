@@ -51,7 +51,7 @@ def new(a):
         raise C.Problem(f"{short(folder)} is there already.")
     for d in ("exams", "figures"):
         (folder / d).mkdir(parents=True, exist_ok=True)
-    (folder / "course.md").write_text(TEMPLATE.format(course=a.course or a.name, subject=a.subject or "TODO", level=a.level or "TODO", language=a.language or "English", conditions=a.conditions or "TODO closed book or open book, calculator, minutes"), encoding="utf-8")
+    (folder / "course.md").write_text(TEMPLATE.format(course=a.course or a.name, subject=a.subject or "TODO", level=a.level or "TODO", language=a.language or "English", conditions=a.conditions or "TODO closed book or open book, calculator"), encoding="utf-8")
     print(f"Made {short(folder)}. Next:\n  1. Fill in {short(folder / 'course.md')}.\n  2. Write the exams as {short(folder / 'exams')}{os.sep}exam-1.md, exam-2.md ... (see docs/exam-format.md), and put the pictures into {short(folder / 'figures')}.\n  3. python pen.py check {folder.name}")
 
 

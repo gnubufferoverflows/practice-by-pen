@@ -68,7 +68,7 @@ const { server, page, is, end, sleep } = require("../lib/bench.js"), mixed = req
   await sleep(200);
   is("a solution with a figure", await p.ev(`(b=>[!!b.querySelector("figure img"),b.querySelector("figcaption").textContent,b.querySelector("img").naturalWidth>0])([...document.querySelectorAll("#parts .sol")].find(b=>!b.hidden))`), [true, "The curve", true]);
   is("it was noted that the solution is open", await p.until("1", 100) && (await sleep(900), !!srv.docs.get("data/users/u_1/mixed").shown["1.3"].sol), true);
-  is("part 1.2 has the points scheme", await p.press("1.2", "Solution") && (await sleep(150), /cellulose 3 points/.test(await p.text("#parts"))), true);
+  is("the marking notes of part 1.2 are not shown to the student", await p.press("1.2", "Solution") && (await sleep(150), /How the points are given|cellulose 3 points/.test(await p.text("#parts"))), false);
 
   // errors
   for (const [mode, text] of [["usage", /usage limit of your AI is reached/], ["rate_limited", /Too many checks/], ["odd", /cannot read/], ["session_expired", /signed out/], ["internal", /did not arrive/]]) {
