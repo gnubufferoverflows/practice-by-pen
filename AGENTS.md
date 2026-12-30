@@ -8,9 +8,15 @@ The student will judge the result by two things: do the exams feel like the real
 
 ## 1. Find your way
 
+**First choice: a hosted page, if your product has one.** Claude can publish a private page called an artifact, and other AI products may have something similar. It is the easiest way for the student: nothing to install, nothing to keep running, it opens on a tablet anywhere, and the feedback needs no API key. Use the local server only if you cannot do this, or if the student wants their material to stay on their own computer.
+
+The hosted way: write and check the course (steps 2 to 5), then follow [docs/other-ways.md](docs/other-ways.md#a-hosted-page-first-choice) in place of steps 6 and 7. Before you publish, tell the student that the exams and their handwriting will be stored with this service, and keep the page private.
+
+If you cannot publish such a page, or the student does not want one:
+
 | You can ... | Your way |
 |---|---|
-| run commands **on the student's own computer** (a coding agent in a terminal, an editor or a desktop app) | All steps below. This is the best way: feedback can come by itself, and you can read the work later. |
+| run commands **on the student's own computer** (a coding agent in a terminal, an editor or a desktop app) | All steps below, with the local server. Feedback can come by itself, and you can read the work later. |
 | run commands only **in a sandbox or in the cloud** | Steps 2 to 5 in your sandbox. Then make one file with `python pen.py build` and give it to the student: [docs/other-ways.md](docs/other-ways.md). |
 | only **write text** (a chat without tools) | Steps 2 to 5 without the commands: write the exams as described in [docs/exam-format.md](docs/exam-format.md). Then [docs/other-ways.md](docs/other-ways.md). |
 

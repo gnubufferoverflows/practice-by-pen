@@ -224,7 +224,7 @@ def make(a):
     out = Path(a.out or ROOT / "dist" / f"{c.name}.html")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
-    print(f"{short(out)}: {C.count(exams, 'exam')} and {C.count(files, 'figure')} in one file, {out.stat().st_size / 1e6:.1f} MB. It opens in any browser, and it is also the page for a Claude artifact (see docs/connect-an-ai.md).")
+    print(f"{short(out)}: {C.count(exams, 'exam')} and {C.count(files, 'figure')} in one file, {out.stat().st_size / 1e6:.1f} MB. It opens in any browser, and it is also the page for a Claude artifact (see docs/other-ways.md).")
 
 
 # ---------------------------------------------------------------- the work of the student

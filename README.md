@@ -38,7 +38,7 @@ Your exam has diagrams, photos, maps or sheet music? They are printed on the pap
    Set up "practice by pen" for my course. My material is in the files I gave you.
    ```
 
-4. The agent asks you a few things, for example when the exam is and which AI should give the feedback. Then it writes the exams and opens the page.
+4. The agent asks you a few things, for example when the exam is and which AI should give the feedback. Then it writes the exams and gives you the page. If your AI can publish private pages, such as Claude's artifacts, you get a link that works on your tablet. Otherwise the page runs on your computer.
 
 **You only have a chat in the browser?** That works too, with a few more steps for you. If your chat cannot open the address, download this repository as a ZIP file (**Code**, then **Download ZIP**) and upload it together with your material.
 
@@ -47,12 +47,12 @@ Your exam has diagrams, photos, maps or sheet music? They are printed on the pap
 ### What you need
 
 - A computer. For the pen: a tablet, or a laptop with a pen. A mouse or a finger works for trying it out.
-- Python 3.9 or newer, if the page runs on your computer. Nothing else has to be installed for it.
+- Python 3.9 or newer, only if the page runs on your computer. A hosted page needs nothing installed.
 - An AI for the feedback that can read pictures. This can be the plan you already have (Codex with ChatGPT, or Claude Code), an API key, or a model on your own computer. Without an AI, the hints and solutions still work.
 
 ### Good to know
 
-- **Your things stay with you.** The exams, your material and your handwriting stay in the folder `courses/` on your computer. For feedback, pictures of the page go to the AI that you chose, and the page asks you before the first one.
+- **Your things stay with you.** When the page runs on your computer, the exams, your material and your handwriting stay in the folder `courses/`. With a hosted page, the exams and your handwriting are stored privately with that service. For feedback, pictures of the page go to the AI that you chose, and the page asks you before the first one.
 - **The AI can be wrong.** It can misread handwriting or make a mistake. The page shows how it read a line, so you can see when that happened. The exams are written by an AI as well: if something looks odd, ask.
 - **It is for practice.** Do not use it for work that is graded, unless your rules allow it.
 
