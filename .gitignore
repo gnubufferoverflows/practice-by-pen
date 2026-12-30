@@ -1,0 +1,21 @@
+# Courses are private: the material, the exams made from it, and the work of the student
+/courses/*
+!/courses/README.md
+/dist/
+
+# Settings of this computer, and files of the running program
+/settings.local.json
+/settings.local.old
+/.pen/
+work/
+
+# Keys never belong here
+*.key
+.env
+.env.*
+keys.json
+
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
