@@ -89,13 +89,18 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"                 # on Windows two servers would share the port
 
-    def __init__(self, port, courses=None, lan=False, settings=None, keep=None):
+    def __init__(self, port, courses=None, lan=False, settings=None, keep=None, host=None):
+        lan = lan or bool(host)                           # host: one address of this computer only, for example the one of a private network
         self.given, self.lan, self.key, self.settings, self.keep = courses, lan, lan_key() if lan else "", settings, keep
+        self.address = socket.gethostbyname(host) if host else ""
         self.live, self.lock, self.turn, self.docs = {}, threading.Lock(), threading.Semaphore(4), threading.Lock()
-        super().__init__(("0.0.0.0" if lan else "127.0.0.1", port), Handler)
+        super().__init__((self.address or ("0.0.0.0" if lan else "127.0.0.1"), port), Handler)
         self.port = self.server_address[1]
         self.hosts = {f"{h}:{self.port}" for h in LOCAL}
-        if lan:
+        if host:
+            full = socket.getfqdn(self.address).lower()    # also the name that the network gives this address
+            self.hosts |= {f"{h}:{self.port}" for h in (self.address, host.lower(), full, full.split(".")[0])}
+        elif lan:
             name = socket.gethostname().lower()
             self.hosts |= {f"{h}:{self.port}" for h in [*addresses(), name, name + ".local"]}
 
@@ -163,7 +168,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if origin and origin.lower() not in {"http://" + h for h in self.server.hosts} or self.headers.get("Sec-Fetch-Site") == "cross-site" and self.command != "GET":
             raise No(403, "Another web page may not do this.")
-        if not self.server.lan or self.client_address[0] in ("127.0.0.1", "::1"):
+        if not self.server.lan or (not self.server.address and self.client_address[0] in ("127.0.0.1", "::1")):      # with one address only, everybody needs the link
             return False
         want, query = self.server.key, urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
         if secrets.compare_digest(query.get("key", [""])[0], want):
@@ -192,7 +197,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if self.guard():                              # the key goes from the link into a cookie
                 return self.give("", "text/plain", 302, Location=urllib.parse.quote(path), Set_Cookie=f"pen={self.server.key}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")
             if path == "/ping":                           # "pen.py serve" asks whether this port is its own
-                return self.give({"pen": VERSION, "root": str(ROOT)} if self.client_address[0] == "127.0.0.1" else {"pen": VERSION})
+                return self.give({"pen": VERSION, "root": str(ROOT)} if self.client_address[0] in ("127.0.0.1", self.server.address) else {"pen": VERSION})
             courses = self.server.courses()
             if path == "/":
                 if len(courses) == 1:
@@ -351,15 +356,15 @@ def front(courses):
             f"<h1>Practice by pen</h1>{rows}</html>")
 
 
-def running(port):
+def running(port, address="127.0.0.1"):
     """Whether this program runs on the port already: the folder it belongs to, "" for something else, None for a free port"""
     try:
-        with socket.create_connection(("127.0.0.1", port), 1):
+        with socket.create_connection((address, port), 1):
             pass
     except OSError:
         return None
     try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{port}/ping", timeout=3) as r:
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://{address}:{port}/ping", timeout=3) as r:
             return json.loads(r.read()).get("root", "")
     except (OSError, ValueError):
         return ""

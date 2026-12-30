@@ -9,6 +9,7 @@ import getpass
 import os
 import re
 import shutil
+import socket
 import sys
 import time
 import webbrowser
@@ -177,27 +178,40 @@ def serve(a):
         errors = sum(level == "error" for _, _, level, _ in C.check(c)[0])
         if errors:
             print(f"{c.name} has {C.count(errors, 'error')}: python pen.py check {short(c.dir) if c.dir.parent != C.COURSES else c.name}")
-    other = server.running(a.port)
+    try:
+        at = socket.gethostbyname(a.host) if a.host else "127.0.0.1"
+    except OSError:
+        raise C.Problem(f"There is no address {a.host}.") from None
+    other = server.running(a.port, at)
     path = f"/{courses[0].name}/" if len(courses) == 1 else "/"
     if other == str(ROOT):
-        print(f"It is running already: http://127.0.0.1:{a.port}{path}")
+        key = f"?key={server.lan_key()}" if a.host else ""
+        print(f"It is running already: http://{at}:{a.port}{path}{key}")
         if a.open:
-            webbrowser.open(f"http://127.0.0.1:{a.port}{path}")
+            webbrowser.open(f"http://{at}:{a.port}{path}{key}")
         return 0
     if other is not None:
         raise C.Problem(f"Another program uses the port {a.port}. Take another one: --port {a.port + 1}")
-    s = server.Server(a.port, None if not a.course else courses, a.lan, keep=a.keep)
+    try:
+        s = server.Server(a.port, None if not a.course else courses, a.lan, keep=a.keep, host=a.host)
+    except OSError:
+        raise C.Problem(f"This computer cannot listen on {at}, port {a.port}. Is it an address of this computer, and is that network on?") from None
     d = AI.describe(AI.load())
     print("Practice by pen: " + ", ".join(c.about()[0].get("course") or c.name for c in courses))
-    print(f"  On this computer:  http://127.0.0.1:{s.port}{path}")
-    if a.lan:
+    mine = f"http://{at}:{s.port}{path}" + (f"?key={s.key}" if a.host else "")
+    if a.host:
+        print(f"  Here and on your other devices:  {mine}")
+        print("  This link is only for you. Whoever has it can see and change your work.")
+    else:
+        print(f"  On this computer:  {mine}")
+    if a.lan and not a.host:
         for x in server.addresses() or ["ADDRESS-OF-THIS-COMPUTER"]:
             print(f"  On a tablet in the same network:  http://{x}:{s.port}{path}?key={s.key}")
         print("  This link is only for you. Whoever has it can see and change your work.")
     print(f"  Feedback by {d['name']}" + (f" ({d['where']})" if d["where"] not in (d["name"], "chat") else "") if d["on"] else "  No AI is connected, so there is no feedback: python pen.py connect")
     print("  The work is saved in " + ", ".join(short(c.work) for c in courses) + "\n  To stop: Ctrl+C", flush=True)
     if a.open:
-        webbrowser.open(f"http://127.0.0.1:{s.port}{path}")
+        webbrowser.open(mine)
     try:
         s.serve_forever()
     except KeyboardInterrupt:
@@ -292,6 +306,7 @@ def main():
     q = add("serve", serve, "start the page")
     q.add_argument("course", nargs="?", help="only this course")
     q.add_argument("--port", type=int, default=8765)
+    q.add_argument("--host", metavar="ADDRESS", help="listen on this address of the computer only, for example its Tailscale address, with a secret link")
     q.add_argument("--lan", action="store_true", help="also for other devices in the same network, for example a tablet, with a secret link")
     q.add_argument("--open", action="store_true", help="open it in the browser")
     q.add_argument("--keep", metavar="FOLDER", help="for looking for a mistake: keep every request to the AI in this folder")

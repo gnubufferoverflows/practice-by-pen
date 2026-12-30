@@ -122,6 +122,7 @@ Tell the student what a check costs them: it counts for their plan, or they pay 
 `python pen.py serve --open` starts it and opens the browser. The command runs until somebody stops it. A program that you have started can end together with your session, so show the student how to start it themselves: a double click on `start.bat` (Windows) or `start.command` (Mac), or the command above.
 
 - **On a tablet with a pen:** `python pen.py serve --lan` prints a link for devices in the same network. The link contains a secret key. Windows may ask about the firewall, and the student allows private networks there. If the tablet does not find the computer (usual in the network of a university), a hotspot of the phone helps.
+- **Through a private network** such as Tailscale: `python pen.py serve --host ADDRESS`, with the address of this computer in that network (`tailscale ip -4`). The server listens there only and prints one link with a secret key, for every device in that network.
 - **Look at the page yourself** if you can use a browser: are all figures, tables and formulas there, and is there enough space for the answers? Do not write on it, because this would be saved as work of the student.
 
 Then tell the student in a few lines: how to start the page, which exams there are and in which order to do them, which AI gives the feedback and what it costs, and where the work is saved. And how it works:

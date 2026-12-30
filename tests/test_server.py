@@ -234,5 +234,26 @@ if lan:
         check("this computer needs none", ask("GET", B)[0], 200)
     srv.terminate()
     srv.wait(10)
+# ---------- one address only, as for a private network ----------
+try:
+    socket.create_server(("127.0.0.2", 0)).close()
+except OSError:
+    pass                                                  # not every system has this second address
+else:
+    port = free()
+    srv = subprocess.Popen([sys.executable, "pen.py", "serve", "zell-biologie-ubung", "--host", "127.0.0.2", "--port", str(port)], cwd=ROOT, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+    row = ""
+    while "?key=" not in row:
+        row = srv.stdout.readline()
+    link = row.split("?key=")[1].strip()
+    check("it needs the link there too", [ask("GET", B, host="127.0.0.2")[0], ask("GET", B + "?key=" + link, host="127.0.0.2")[0]], [401, 302])
+    try:
+        socket.create_connection(("127.0.0.1", port), 2).close()
+        other = True
+    except OSError:
+        other = False
+    check("and listens on this address only", other, False)
+    srv.terminate()
+    srv.wait(10)
 shutil.rmtree(TMP, ignore_errors=True)
 done("server")
