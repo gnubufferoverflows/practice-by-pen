@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 470 310" width="470" height="310" font-family="Arial, Helvetica, sans-serif" font-size="17">
+<title>The market for coffee</title>
+<desc>Price P upwards, quantity Q to the right. The demand curve D falls, the supply curve S1 rises, and they cross in the middle.</desc>
+<g stroke="#e3e3e3" stroke-width="1" fill="none"><path d="M110 20V270"/><path d="M160 20V270"/><path d="M210 20V270"/><path d="M260 20V270"/><path d="M310 20V270"/><path d="M360 20V270"/><path d="M410 20V270"/><path d="M60 20H420"/><path d="M60 70H420"/><path d="M60 120H420"/><path d="M60 170H420"/><path d="M60 220H420"/></g>
+<g stroke="#222" stroke-width="2" fill="none"><path d="M60 275V12"/><path d="M55 270H432"/></g>
+<path d="M60 5l-5 12h10z M439 270l-12 -5v10z" fill="#222"/>
+<g stroke-width="2.6" fill="none"><path d="M110 60L385 235" stroke="#b5541c"/><path d="M110 235L385 60" stroke="#2f5d9b"/></g>
+<g fill="#111"><text x="34" y="20" font-style="italic">P</text><text x="436" y="296" font-style="italic">Q</text><text x="392" y="242" font-style="italic">D</text><text x="392" y="62" font-style="italic">S<tspan dy="5" font-size="12" font-style="normal">1</tspan></text></g>
+</svg>

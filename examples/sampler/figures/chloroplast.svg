@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 250" width="520" height="250" font-family="Arial, Helvetica, sans-serif" font-size="17">
+<title>A chloroplast</title>
+<desc>A chloroplast, cut open, with three numbered lines: 1 to a stack of thylakoids, 2 to the stroma, 3 to the outer membrane.</desc>
+<ellipse cx="230" cy="125" rx="215" ry="112" fill="#e6f1dc" stroke="#3f6b34" stroke-width="3"/>
+<ellipse cx="230" cy="125" rx="205" ry="102" fill="#f3f9ec" stroke="#7aa568" stroke-width="2"/>
+<g stroke="#6f9e5a" stroke-width="3" fill="none"><path d="M140 104H196"/><path d="M252 122H300"/><path d="M168 176H214"/></g>
+<g fill="#7dbb58" stroke="#3f7a2a" stroke-width="1.5">
+<g id="a"><rect x="76" y="70" width="66" height="13" rx="6.5"/><rect x="76" y="85" width="66" height="13" rx="6.5"/><rect x="76" y="100" width="66" height="13" rx="6.5"/><rect x="76" y="115" width="66" height="13" rx="6.5"/></g>
+<rect x="190" y="60" width="66" height="13" rx="6.5"/><rect x="190" y="75" width="66" height="13" rx="6.5"/><rect x="190" y="90" width="66" height="13" rx="6.5"/><rect x="190" y="105" width="66" height="13" rx="6.5"/><rect x="190" y="120" width="66" height="13" rx="6.5"/>
+<rect x="298" y="92" width="66" height="13" rx="6.5"/><rect x="298" y="107" width="66" height="13" rx="6.5"/><rect x="298" y="122" width="66" height="13" rx="6.5"/><rect x="298" y="137" width="66" height="13" rx="6.5"/>
+<rect x="106" y="158" width="66" height="13" rx="6.5"/><rect x="106" y="173" width="66" height="13" rx="6.5"/><rect x="106" y="188" width="66" height="13" rx="6.5"/>
+<rect x="210" y="160" width="66" height="13" rx="6.5"/><rect x="210" y="175" width="66" height="13" rx="6.5"/><rect x="210" y="190" width="66" height="13" rx="6.5"/>
+</g>
+<g stroke="#222" stroke-width="1.4" fill="none"><path d="M340 113L478 62"/><path d="M330 178L478 128"/><path d="M398 194L478 194"/></g>
+<g fill="#111"><text x="485" y="67">1</text><text x="485" y="134">2</text><text x="485" y="200">3</text></g>
+</svg>
