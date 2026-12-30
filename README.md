@@ -27,6 +27,10 @@ Your exam has diagrams, photos, maps or sheet music? They are printed on the pap
 
 <sub>These are recordings of the real page. The pen is scripted and the AI's replies were prepared for the recording, so a real AI will use other words and can take longer.</sub>
 
+### Do an exam again, with other numbers
+
+Ask your AI for versions B, C and D of an exam: the same questions with other numbers or very small changes. You pick the version beside the exam, and each version keeps its own writing and feedback.
+
 ### How to start
 
 1. **Collect your material:** past exams, exercises with solutions, slides, notes. Past exams help most.

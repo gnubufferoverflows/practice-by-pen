@@ -7,21 +7,21 @@ const Type = (() => {
 
   // ---------------------------------------------------------------- printed words in other languages; "#" is the place of the number
   const WORDS = {
-    en: { question: "Question", points: "points", point: "point", minutes: "minutes", name: "Name", total: "Total" },
-    de: { question: "Aufgabe", points: "Punkte", point: "Punkt", minutes: "Minuten", name: "Name", total: "Summe" },
-    fr: { question: "Question", points: "points", point: "point", minutes: "minutes", name: "Nom", total: "Total" },
-    es: { question: "Pregunta", points: "puntos", point: "punto", minutes: "minutos", name: "Nombre", total: "Total" },
-    it: { question: "Domanda", points: "punti", point: "punto", minutes: "minuti", name: "Nome", total: "Totale" },
-    pt: { question: "Questão", points: "pontos", point: "ponto", minutes: "minutos", name: "Nome", total: "Total" },
-    nl: { question: "Vraag", points: "punten", point: "punt", minutes: "minuten", name: "Naam", total: "Totaal" },
-    zh: { question: "第 # 题", points: "# 分", point: "# 分", minutes: "# 分钟", name: "姓名", total: "总分" },
-    ja: { question: "問 #", points: "# 点", point: "# 点", minutes: "# 分", name: "名前", total: "合計" },
-    ko: { question: "문제 #", points: "#점", point: "#점", minutes: "#분", name: "이름", total: "총점" }
+    en: { question: "Question", version: "Version #", points: "points", point: "point", minutes: "minutes", name: "Name", total: "Total" },
+    de: { question: "Aufgabe", version: "Version #", points: "Punkte", point: "Punkt", minutes: "Minuten", name: "Name", total: "Summe" },
+    fr: { question: "Question", version: "Version #", points: "points", point: "point", minutes: "minutes", name: "Nom", total: "Total" },
+    es: { question: "Pregunta", version: "Versión #", points: "puntos", point: "punto", minutes: "minutos", name: "Nombre", total: "Total" },
+    it: { question: "Domanda", version: "Versione #", points: "punti", point: "punto", minutes: "minuti", name: "Nome", total: "Totale" },
+    pt: { question: "Questão", version: "Versão #", points: "pontos", point: "ponto", minutes: "minutos", name: "Nome", total: "Total" },
+    nl: { question: "Vraag", version: "Versie #", points: "punten", point: "punt", minutes: "minuten", name: "Naam", total: "Totaal" },
+    zh: { question: "第 # 题", version: "# 卷", points: "# 分", point: "# 分", minutes: "# 分钟", name: "姓名", total: "总分" },
+    ja: { question: "問 #", version: "# 版", points: "# 点", point: "# 点", minutes: "# 分", name: "名前", total: "合計" },
+    ko: { question: "문제 #", version: "#형", points: "#점", point: "#점", minutes: "#분", name: "이름", total: "총점" }
   };
   const NAMES = { english: "en", german: "de", deutsch: "de", french: "fr", "français": "fr", spanish: "es", "español": "es", italian: "it", italiano: "it", portuguese: "pt", "português": "pt", dutch: "nl", nederlands: "nl", chinese: "zh", "中文": "zh", mandarin: "zh", japanese: "ja", "日本語": "ja", korean: "ko", "한국어": "ko" };
   const code = language => { const s = String(language || "").trim().toLowerCase(), first = s.split(/[\s,(/-]/)[0]; return NAMES[first] || (WORDS[first] ? first : "en"); };
   let W = WORDS.en;
-  const say = (word, n, text = W[word]) => text.includes("#") ? text.replace("#", n) : word === "question" ? `${text} ${n}` : `${n} ${text}`;
+  const say = (word, n, text = W[word]) => text.includes("#") ? text.replace("#", n) : word === "question" || word === "version" ? `${text} ${n}` : `${n} ${text}`;
   const pts = n => say(n === 1 ? "point" : "points", n);
 
   // ---------------------------------------------------------------- formulas
@@ -132,7 +132,7 @@ const Type = (() => {
 
   // ---------------------------------------------------------------- the printed blocks of a question; all lengths are points on the paper
   function top(x, o) {                                  // the head of the exam: course, title, time and points, name, the table for the points, instructions
-    const el = make("div", { className: "print top" }), facts = [x.minutes && say("minutes", x.minutes), pts(x.points)].filter(Boolean).join("  ·  "), cell = (q, text, cls) => { const c = make("td", { className: cls, textContent: text }); if (q) c.dataset.q = q; return c; };
+    const el = make("div", { className: "print top" }), facts = [x.version && say("version", x.version), x.minutes && say("minutes", x.minutes), pts(x.points)].filter(Boolean).join("  ·  "), cell = (q, text, cls) => { const c = make("td", { className: cls, textContent: text }); if (q) c.dataset.q = q; return c; };
     if (x.course) el.append(make("p", { className: "course", textContent: x.course }));
     el.append(make("h1", { textContent: x.title }), make("p", { className: "facts", textContent: facts }));
     if (x.conditions) line(el.appendChild(make("p", { className: "facts" })), Exam.inline(x.conditions), o);

@@ -30,6 +30,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .vh,#bar h1{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #bar select{height:44px;border:0;background:none;font-weight:650;font-size:17px;border-radius:8px;padding:0 4px;cursor:pointer;max-width:min(300px,60vw);text-overflow:ellipsis}
 #bar select option,#bar select optgroup{background:var(--bar);color:var(--ink);font-weight:400}
+#bar #version{margin-left:-10px;font-weight:500;font-size:15px}
 .set{display:flex;align-items:center}
 #tabs{overflow-x:auto;scrollbar-width:none;flex:0 1 auto;max-width:min(520px,100%)}
 #tabs button{flex:none;width:40px;position:relative;font-weight:600;font-variant-numeric:tabular-nums;color:var(--soft);padding:0}
@@ -260,6 +261,12 @@ body.wide:not(.folded) #notes{height:56vh}
 }
 @media(max-width:800px){#bar{gap:0 4px;padding:2px 8px}#tabs{max-width:240px}#tabs button{width:34px}#tabs i{left:7px;right:7px}.tool{width:40px}#ask{width:40px;padding:0}#ask span{display:none}#zoom{min-width:46px}#bar select{max-width:46vw}}
 @media(max-width:420px){#zoom{display:none}}
+/* the menu of the versions stands close to the menu of the exams; where the bar gets short, both give way, so that no other line is needed */
+@media(max-width:1180px){#bar:has(#version:not([hidden])){column-gap:6px}#bar #version{margin-left:-4px;padding:0}}
+@media(max-width:940px){#bar:has(#version:not([hidden])){column-gap:4px}#bar:has(#version:not([hidden])) #exam{padding:0}#bar #version{margin-left:-2px}}
+@media(max-width:780px){#bar:has(#version:not([hidden])){column-gap:2px;padding-left:4px;padding-right:4px}#version:not([hidden])~#tabs button{width:33px}#version:not([hidden])~#tabs i{left:6px;right:6px}}
+@media(max-width:380px){#bar:has(#version:not([hidden])) #exam{max-width:40vw}}
+@media(max-width:340px){#bar:has(#version:not([hidden])) #exam{max-width:34vw}}
 @media(max-width:560px){#head{grid-template-columns:auto 1fr auto}#state{grid-column:1/-1;grid-row:2}#points{margin-left:2px}}
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition:none!important}.dots::after{content:"...";animation:none}.marks .flash{animation:flash 1.6s steps(1)!important}}
 </style>
@@ -268,6 +275,7 @@ body.wide:not(.folded) #notes{height:56vh}
 <header id="bar">
   <h1>Practice by pen</h1>
   <select id="exam" aria-label="Exam"></select>
+  <select id="version" aria-label="Version" title="The same exam with other numbers" hidden></select>
   <nav class="set" id="tabs" aria-label="Questions"></nav>
   <div class="set" role="group" aria-label="Tools">
     <button class="tool" id="pen" aria-pressed="true" aria-label="Pen" title="Pen (P)"><svg class="i" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16.6 4a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7L8.6 18.8z M14.5 6.2l3.4 3.4"/></svg></button>

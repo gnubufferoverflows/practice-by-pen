@@ -57,14 +57,14 @@ class Course:
 
     def files(self):
         folder = self.dir / "exams"
-        return sorted((f for f in folder.glob("*.md") if not f.name.startswith((".", "_")) and f.stem.lower() != "readme"), key=lambda f: natural(f.name)) if folder.is_dir() else []
+        return sorted((f for f in folder.glob("*.md") if not f.name.startswith((".", "_")) and f.stem.lower() != "readme"), key=lambda f: natural(f.stem)) if folder.is_dir() else []
 
     def exams(self):
-        """[{id, title, group, file, exam}] in the order of the file names"""
+        """[{id, title, group, version, file, exam}] in the order of the file names"""
         meta, out = self.about()[0], []
         for f in self.files():
             x = E.parse(read(f), meta)
-            out.append({"id": slug(f.stem), "title": x["title"], "group": x["meta"].get("group", ""), "file": f, "exam": x})
+            out.append({"id": slug(f.stem), "title": x["title"], "group": x["meta"].get("group", ""), "version": x["version"], "file": f, "exam": x})
         return out
 
     def figure(self, src):
@@ -90,6 +90,64 @@ def find(name=None):
 
 def every():
     return [Course(d) for d in sorted(COURSES.iterdir()) if (d / "exams").is_dir()] if COURSES.is_dir() else []
+
+
+# ---------------------------------------------------------------- versions: the same exam with other numbers
+def letter(x):
+    """The version of an exam in the list of Course.exams(). A file without "version:" is version A."""
+    return x["version"] or "A"
+
+
+def families(exams):
+    """Exams with the same title and group and other "version:" lines are versions of one exam: [[exam, ...], ...], version A first.
+    The page puts them together in the same way (menu() in app/app.js)."""
+    out = {}
+    for x in exams:
+        key = (x["group"], x["title"])
+        while any(letter(y) == letter(x) for y in out.get(key, [])):      # two files with one title and one version stay apart
+            key += ("",)
+        out.setdefault(key, []).append(x)
+    return [sorted(f, key=lambda x: natural(letter(x))) for f in out.values()]
+
+
+def names(exams):
+    """{id: what to call the exam}: its title, and the version if there are several"""
+    return {x["id"]: x["title"] + (f", version {letter(x)}" if x["version"] or len(f) > 1 else "") for f in families(exams) for x in f}
+
+
+def difference(first, other):
+    """The first difference in the questions, parts or points of two exams, or nothing"""
+    def parts(e):
+        return {p["id"]: (p["points"], f"{'part' if p['label'] else 'question'} {p['id']}") for q in e["questions"] for p in q["parts"]}
+    a, b = parts(first), parts(other)
+    for k, (points, name) in b.items():
+        if k not in a:
+            return f"there is no {name} in the first one"
+        if a[k][0] != points:
+            return f"{name} has {E.num(points)} points, not {E.num(a[k][0])}"
+    return next((f"{name} is missing" for k, (_, name) in a.items() if k not in b), "")
+
+
+def version_problems(exams):
+    out, titles = [], [(x["group"], x["title"]) for x in exams]
+
+    def words(x):
+        return re.sub(r"(?mi)^[ \t]*version[ \t]*:.*$", "", read(x["file"])).split()
+    for first, *others in families(exams):
+        for x in others:
+            what = difference(first["exam"], x["exam"])
+            if what:
+                out.append((x["file"], 1, "warning", f"This version is not built like {first['file'].name}: {what}. Versions of one exam have the same questions, parts and points."))
+            elif words(x) == words(first):
+                out.append((x["file"], 1, "warning", f"This version is the same as {first['file'].name}: change the numbers."))
+        if letter(first) != "A" and titles.count((first["group"], first["title"])) == 1:
+            out.append((first["file"], 1, "warning", f'This is version {letter(first)}, but no other exam has the title "{first["title"]}". Versions of one exam have the same "title:" and "group:".'))
+    seen = {}
+    for x in exams:
+        y = seen.setdefault((x["group"], x["title"], letter(x)), x)
+        if y is not x and (x["version"] or y["version"]):
+            out.append((x["file"], 1, "error", f'{y["file"].name} and {x["file"].name} are both version {letter(x)} of "{x["title"]}". Give one of them another "version:".'))
+    return out
 
 
 # ---------------------------------------------------------------- pictures
@@ -200,7 +258,10 @@ def check(course):
             out.append((file, 1, "warning", f"The notes have {len(notes)} signs. They go to the AI with every check, so keep them under about 4000."))
     if not course.files():
         out.append((course.dir / "exams", 1, "error", "There is no exam yet: write exams/exam-1.md (see docs/exam-format.md)."))
-    for x in course.exams():
+    all_ = course.exams()
+    out += version_problems(all_)
+    several = {x["id"] for f in families(all_) if len(f) > 1 for x in f}
+    for x in all_:
         f, e, text = x["file"], x["exam"], read(x["file"])
         rows = re.sub(r"\r\n?", "\n", text).split("\n")
 
@@ -227,7 +288,8 @@ def check(course):
                 out += [(f, at, level, name + why) for level, why in figure_problems(course, g, rows[at - 1], used)]
         minutes = e["meta"].get("minutes") or meta.get("minutes")
         parts = ", ".join(f"{n} {name}" for name, n in (("choice", kinds["choice"]), ("fill in", kinds["blank"]), ("open", kinds["open"])) if n)
-        lines.append(f"{f.name}: {count(len(e['questions']), 'question')}, {count(E.num(e['points']), 'point')}{f', {minutes} minutes' if minutes else ''}. Parts: {parts or 'none'}. {count(drawings, 'figure')}.")
+        which = f'version {letter(x)} of "{x["title"]}", ' if x["id"] in several else ""
+        lines.append(f"{f.name}: {which}{count(len(e['questions']), 'question')}, {count(E.num(e['points']), 'point')}{f', {minutes} minutes' if minutes else ''}. Parts: {parts or 'none'}. {count(drawings, 'figure')}.")
     folder = course.dir / "figures"
     if folder.is_dir():
         out += [(p, 1, "warning", "No exam uses this figure.") for p in sorted(folder.rglob("*")) if p.suffix.lower() in PICTURES and p.resolve() not in used]

@@ -25,7 +25,7 @@ const Host = (() => {
   }
 
   // ---------------------------------------------------------------- the exams
-  // S: course { meta, notes }, exams [{ id, title, group }], text(id), file(name of a figure, id)
+  // S: course { meta, notes }, exams [{ id, title, group, version }], text(id), file(name of a figure, id)
   const S = { kind: "", course: { meta: {}, notes: "" }, exams: [], ai: null, text: null, file: null };
   async function start() {
     const inside = document.getElementById("course");
@@ -50,7 +50,7 @@ const Host = (() => {
     const files = new Map();
     try { await table("files", "readonly", s => { s.openCursor().onsuccess = e => { const c = e.target.result; if (c) { files.set(c.key, c.value); c.continue(); } }; }); } catch { /* no storage here: the exams stay until the page is closed */ }
     for (const [k, v] of S.files || []) if (!files.has(k)) files.set(k, v);
-    const exams = [...files].filter(([k]) => k.startsWith("exam:")).map(([k, v]) => ({ id: k.slice(5), title: v.title, group: v.course, text: v.text, t: v.t })).sort((a, b) => a.group.localeCompare(b.group) || a.t - b.t);
+    const exams = [...files].filter(([k]) => k.startsWith("exam:")).map(([k, v]) => ({ id: k.slice(5), title: v.title, group: v.course, version: v.version || "", text: v.text, t: v.t })).sort((a, b) => a.group.localeCompare(b.group) || a.t - b.t);
     const about = [...files].filter(([k]) => k.startsWith("course:")).map(x => x[1]);
     Object.assign(S, { kind: "browser", files, exams, text: async id => exams.find(e => e.id === id).text, file: async name => files.get("figure:" + name.split("/").pop()) || null, about: name => about.find(a => a.name === name) || (about.length === 1 ? about[0] : null) });
     return S;
@@ -62,9 +62,9 @@ const Host = (() => {
       for (const text of Exam.split(f.text)) {
         const x = Exam.parse(text), course = x.meta.course || "";
         if (!x.questions.length) { if (course) put.push(["course:" + slug(course), { name: course, meta: x.meta, notes: x.intro }]); continue; }
-        const id = safe(slug([course, x.title].filter(Boolean).join(" ")) || "exam");
+        const id = safe(slug([course, x.title, x.version === "A" ? "" : x.version].filter(Boolean).join(" ")) || "exam");      // every version is a file of its own
         ids.push(id);
-        put.push(["exam:" + id, { title: x.title, course: x.meta.group || course, text, t: Date.now() + ids.length }]);
+        put.push(["exam:" + id, { title: x.title, course: x.meta.group || course, version: x.version, text, t: Date.now() + ids.length }]);
       }
     }
     S.files = S.files || new Map();

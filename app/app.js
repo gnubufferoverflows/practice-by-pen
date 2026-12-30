@@ -8,7 +8,7 @@
   const shape = (tag, attrs, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; return e; };
   const icon = path => { const s = shape("svg", { class: "i", viewBox: "0 0 24 24", "aria-hidden": "true" }); s.append(shape("path", { d: path })); return s; };
   const copy = x => JSON.parse(JSON.stringify(x));
-  const narrow = matchMedia("(max-width:940px)");
+  const narrow = matchMedia("(max-width:940px)"), slim = matchMedia("(max-width:1180px)");      // slim: the menu of the versions shows the letter only, so that the bar does not need another line
 
   // ---------- this browser's own small memory: the settings, and writing that is not saved yet ----------
   const HERE = "practice-by-pen:" + location.pathname.replace(/index\.html$/, "") + ":";      // each course has an address of its own
@@ -25,6 +25,11 @@
   let S = null;                                         // the exams, and where they come from (see host.js)
   const exams = new Map();                              // every exam that was opened in this visit
   let E = null, now = "1", opened = 0;                  // the open exam, and the question that the notes show
+  // Exams with the same title and group and other "version:" lines are versions of one exam, see menu().
+  let family = new Map();                               // the id of an exam -> all versions of it, the first one first
+  const letter = x => x.version || "A", several = id => (family.get(id) || []).length > 1;
+  const versionOf = e => e.x.version || (several(e.id) ? "A" : "");      // "": there is only one version, and the file does not name it
+  const titleOf = e => e.x.title + (versionOf(e) ? " · " + Type.say("version", versionOf(e)) : "");
   const blank = id => ({ v: 1, exam: id, first: Date.now(), last: 0, at: "1", u: {}, gone: {}, over: {}, hints: {}, shown: {}, extra: {}, asks: {}, secs: {}, input: {}, pics: {} });
 
   // ---------------------------------------------------------------- the paper
@@ -536,7 +541,7 @@
     const sum = parts.reduce((n, [, x]) => n + (spoken(x) ? x.p : 0), 0), of = parts.reduce((n, [p]) => n + p, 0);
     shut();
     $("restart-title").textContent = what + " and start over?";
-    $("restart-text").textContent = `This removes everything on ${u ? nameOf(u) : e.papers.length > 1 ? `all ${e.papers.length} questions` : "this exam"}: your writing, the extra space, the feedback${sum ? ` (${sum} of ${of} points)` : ""}, and your questions to the AI. ${u || S.exams.length < 2 ? "" : "The other exams stay as they are. "}Undo can bring it back as long as this page stays open.`;
+    $("restart-text").textContent = `This removes everything on ${u ? nameOf(u) : e.papers.length > 1 ? `all ${e.papers.length} questions` : "this exam"}: your writing, the extra space, the feedback${sum ? ` (${sum} of ${of} points)` : ""}, and your questions to the AI. ${u || S.exams.length < 2 ? "" : several(e.id) ? "The other versions stay as they are. " : "The other exams stay as they are. "}Undo can bring it back as long as this page stays open.`;
     $("restart-go").textContent = what;
     $("restart-go").onclick = () => { if (Date.now() - t < 400) return; box.hidePopover(); startOver(e, u); };      // not with the second half of a double click
     asksClear = desk.scrollTop;
@@ -946,7 +951,7 @@
         c.fillStyle = "#fff";
         c.fillRect(0, 0, c.canvas.width, top * k);
         c.fillRect(0, (top + y1 - y0) * k, c.canvas.width, c.canvas.height);
-        footer(c, k, `${e.c.course ? e.c.course + " · " : ""}${e.x.title}`, `${Type.say("question", A.q.n)}${number ? " · " + number : ""}`);
+        footer(c, k, `${e.c.course ? e.c.course + " · " : ""}${titleOf(e)}`, `${Type.say("question", A.q.n)}${number ? " · " + number : ""}`);
       }, { dark: 1, list: z => prints.get(z), size, type });
     });
   }
@@ -983,7 +988,7 @@
       c.fillStyle = "#fff";
       c.fillRect(0, 0, canvas.width, TOP * k);
       c.fillRect(0, (TOP + y1 - y0) * k, canvas.width, canvas.height);
-      footer(c, k, `${e.c.course ? e.c.course + " · " : ""}${e.x.title}`, `Feedback${number ? " · page " + number : ""}`);
+      footer(c, k, `${e.c.course ? e.c.course + " · " : ""}${titleOf(e)}`, `Feedback${number ? " · page " + number : ""}`);
       return canvas;
     }, type));
   }
@@ -997,7 +1002,7 @@
       const pages = [], add = async (list, name) => { for (const [i, paint] of list.entries()) { const blob = await paint(2.1, "image/jpeg", pages.length + 1); pages.push({ blob, w: blob.w, h: blob.h, marks: i ? [] : [name] }); await new Promise(r => setTimeout(r)); } };
       for (const A of e.papers) await add(leaves(e, A), `${Type.say("question", A.q.n)}${A.q.title ? ": " + A.q.title : ""}`);
       await add(reportPages(e), "Feedback");
-      await Host.give(`${Host.slug([e.c.course, e.x.title].filter(Boolean).join(" ")) || "exam"}-${new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)}.pdf`, await Save.pdf(pages, `${e.c.course ? e.c.course + ": " : ""}${e.x.title}`, Type.code(e.c.language)));
+      await Host.give(`${Host.slug([e.c.course, titleOf(e)].filter(Boolean).join(" ")) || "exam"}-${new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10)}.pdf`, await Save.pdf(pages, `${e.c.course ? e.c.course + ": " : ""}${titleOf(e)}`, Type.code(e.c.language)));
       shut();
     } catch (x) { if (!x || x.code !== "declined") { console.error(x && (x.stack || x.message || x.code) || x); toast("The PDF could not be made here."); } }
     b.disabled = false;
@@ -1708,14 +1713,14 @@
   function printOf(e, z) {                              // the printed text of a zone
     const o = { missing: S.kind === "browser" ? (box, name) => { if (name.startsWith("svg:")) return; const f = make("input", { type: "file", accept: "image/*", hidden: true }); f.onchange = async () => { if (!f.files[0]) return; await Host.add([{ name, blob: f.files[0] }]); Type.shelf.delete(name); await loadFigures(e.x); reprint(e); }; box.append(make("button", { textContent: "Add the picture", onclick: () => f.click() }), f); } : null };
     Type.words(e.c.language, Exam.labels(e.c.labels));
-    return z.id === "top" ? Type.top({ ...e.x, course: e.c.course, minutes: e.c.minutes, conditions: e.c.conditions }, o) : z.part ? Type.part(z.q, z.part, o) : Type.stem(z.q, o);
+    return z.id === "top" ? Type.top({ ...e.x, version: versionOf(e), course: e.c.course, minutes: e.c.minutes, conditions: e.c.conditions }, o) : z.part ? Type.part(z.q, z.part, o) : Type.stem(z.q, o);
   }
   function faults(e) {                                  // a file that a student has opened was perhaps never checked by the tool: what is wrong in it, for the AI that wrote it
     const box = $("faults"), list = S.kind !== "browser" ? [] : e.x.problems.filter(p => p.level === "error").map(p => `Line ${p.line}: ${p.text}`).concat([...new Set(drawings(e.x).filter(f => f.src).map(f => f.src.split("/").pop()))].filter(name => !S.files.has("figure:" + name)).map(name => `The picture ${name} is missing. Send it as a file, or write the drawing into the exam as SVG.`));
     box.hidden = !list.length;
     box.firstElementChild.textContent = `This exam file has ${list.length === 1 ? "a mistake" : list.length + " mistakes"}`;
     box.querySelector("ul").replaceChildren(...list.map(textContent => make("li", { textContent })));
-    box.lastElementChild.onclick = async () => { try { await navigator.clipboard.writeText(`Please correct the exam file “${e.x.title}” and give me the whole file again:\n${list.map(t => "- " + t).join("\n")}`); toast("Copied. Paste it into the chat with your AI."); } catch { toast("This browser did not allow it. Select the list and copy it."); } };
+    box.lastElementChild.onclick = async () => { try { await navigator.clipboard.writeText(`Please correct the exam file “${titleOf(e)}” and give me the whole file again:\n${list.map(t => "- " + t).join("\n")}`); toast("Copied. Paste it into the chat with your AI."); } catch { toast("This browser did not allow it. Select the list and copy it."); } };
   }
   function reprint(e) {                                 // the same text once more, with something that was missing before
     for (const z of e.zones) { const el = printOf(e, z); prints.unobserve(z.el); z.el.replaceWith(el); z.el = el; z.cut = 0; z.list = null; prints.observe(el); }
@@ -1739,7 +1744,7 @@
     leave();
     document.body.classList.remove("empty");
     shelf.set("exam", id);
-    $("exam").value = id;
+    pickers(id);
     let e = exams.get(id);
     if (!e) {
       stack.replaceChildren(make("p", { className: "wait", textContent: "Opening the exam…" }));
@@ -1789,13 +1794,43 @@
 
   // ---------- the menu of the exams ----------
   const OPEN = " open", fromHash = () => { let h = ""; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* not an address of this page */ } const [id, q] = h.split("/"); return S.exams.some(x => x.id === id) ? { id, q } : null; };
-  function menu() {
-    const groups = new Map();
-    for (const x of S.exams) { const g = x.group || ""; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(make("option", { value: x.id, textContent: x.title })); }
+  function menu() {                                     // one entry for each exam; the versions of one exam share it
+    const found = new Map(), groups = new Map();
+    for (const x of S.exams) {
+      let key = JSON.stringify([x.group || "", x.title]);
+      while (found.has(key) && found.get(key).some(y => letter(y) === letter(x))) key += "+";      // two files with one title and one version stay apart
+      if (!found.has(key)) found.set(key, []);
+      found.get(key).push(x);
+    }
+    family = new Map();
+    for (const list of found.values()) {
+      list.sort((a, b) => letter(a).localeCompare(letter(b), undefined, { numeric: true }));
+      for (const x of list) family.set(x.id, list);
+      const g = list[0].group || "";
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(make("option", { value: list[0].id, textContent: list[0].title }));
+    }
     $("exam").replaceChildren(...[...groups].flatMap(([g, list]) => g ? [make("optgroup", { label: g }, ...list)] : list), ...(S.kind === "browser" ? [make("option", { value: OPEN, textContent: "Open other exams…" })] : []));
     $("exam").hidden = !S.exams.length;
+    $("version").hidden = true;
   }
-  $("exam").onchange = () => { const id = $("exam").value; if (id === OPEN) return welcome(); history.replaceState(null, "", "#" + encodeURIComponent(id)); open(id); };
+  function pickers(id) {                                // what the two menus show
+    const list = family.get(id) || [];
+    if (list.length) shelf.set("version:" + list[0].id, id);      // the version that was open last
+    $("exam").value = list.length ? list[0].id : id;
+    $("version").hidden = list.length < 2;
+    $("version").replaceChildren(...list.map(x => make("option", { value: x.id, textContent: (slim.matches ? "" : "Version ") + letter(x) })));
+    $("version").value = id;
+  }
+  slim.addEventListener("change", () => { if (E && !document.body.classList.contains("empty")) pickers(E.id); });
+  const go = id => { history.replaceState(null, "", "#" + encodeURIComponent(id)); open(id); };
+  $("exam").onchange = () => {
+    const first = $("exam").value;
+    if (first === OPEN) return welcome();
+    const used = shelf.get("version:" + first);
+    go((family.get(first) || []).some(x => x.id === used) ? used : first);
+  };
+  $("version").onchange = () => go($("version").value);
   addEventListener("hashchange", () => { const x = fromHash(); if (!x) return; if (E && x.id === E.id) { if (x.q) goTo(placeIn(E, x.q)); } else open(x.id, x.q ? { q: x.q } : null); });
 
   // ---------- without a server and without exams in the page: you open the files here ----------
@@ -1806,14 +1841,14 @@
     document.body.classList.add("empty");
     const pickFile = make("input", { type: "file", multiple: true, accept: ".md,.markdown,.txt,image/*", hidden: true }), area = make("textarea", { rows: 5, placeholder: "---\ntitle: Practice exam 1\n---\n\n## Question 1 (10 points)\n…" }), bad = make("p", { className: "bad", role: "alert", textContent: note });
     area.setAttribute("aria-label", "The text of an exam");
-    const take = async list => { try { const ids = await Host.add(list); menu(); if (ids.length) { $("exam").value = ids[0]; for (const id of ids) exams.delete(id); open(ids[0]); } else bad.textContent = list.some(f => f.blob) ? "The pictures are kept. Now open the exam file." : "There is no question in this text. It must have the form that the instructions for agents describe."; } catch (x) { bad.textContent = "This could not be opened. " + (x && x.message || ""); } };
+    const take = async list => { try { const ids = await Host.add(list); menu(); if (ids.length) { for (const id of ids) exams.delete(id); open(ids[0]); } else bad.textContent = list.some(f => f.blob) ? "The pictures are kept. Now open the exam file." : "There is no question in this text. It must have the form that the instructions for agents describe."; } catch (x) { bad.textContent = "This could not be opened. " + (x && x.message || ""); } };
     const files = async list => take(await Promise.all([...list].map(async f => isText(f) ? { name: f.name, text: await f.text() } : { name: f.name, blob: f })));
     pickFile.onchange = () => files(pickFile.files);
     const box = make("section", { className: "welcome" }, make("h2", { textContent: "Practice by pen" }), make("p", { textContent: "Practice exams on paper that you write on with a digital pen, with feedback on your handwriting." }),
       make("p", {}, make("button", { className: "main", textContent: "Open exam files", onclick: () => pickFile.click() }), " ", ...(location.protocol === "file:" ? [] : [make("button", { textContent: "Try the example", onclick: example })])), pickFile,      // a page from the disk may not read other files by itself
       make("p", { textContent: "Your AI has made the files for you: one text file for each exam, and the pictures that belong to it. Open them together, or drop them here." }),
       make("details", {}, make("summary", { textContent: "Paste the text of an exam" }), area, make("button", { textContent: "Open this text", onclick: () => take([{ name: "", text: area.value }]) })), bad,
-      S.exams.length ? make("div", { className: "mine" }, make("h3", { textContent: "Your exams in this browser" }), ...S.exams.map(x => make("p", {}, make("button", { textContent: x.title, onclick: () => { $("exam").value = x.id; open(x.id); } }), " ", make("button", { className: "quiet", textContent: "Remove", title: "Remove this exam file. Your writing stays saved.", onclick: async () => { await Host.remove(x.id); menu(); welcome(); } })))) : null);
+      S.exams.length ? make("div", { className: "mine" }, make("h3", { textContent: "Your exams in this browser" }), ...[...new Set(family.values())].flat().map(x => make("p", {}, make("button", { textContent: x.title + (several(x.id) ? " · Version " + letter(x) : ""), onclick: () => open(x.id) }), " ", make("button", { className: "quiet", textContent: "Remove", title: "Remove this exam file. Your writing stays saved.", onclick: async () => { await Host.remove(x.id); menu(); welcome(); } })))) : null);
     async function example() {
       try { const base = "../examples/sampler/", list = await (await fetch(base + "files.json")).json(); await take(await Promise.all(list.map(async name => { const r = await fetch(base + name); if (!r.ok) throw new Error(name); return /\.md$/.test(name) ? { name, text: await r.text() } : { name, blob: await r.blob() }; }))); }
       catch { bad.textContent = "The example is not here. It is in the folder examples/sampler of the project."; }
@@ -1846,7 +1881,7 @@
     const name = S.course.meta.course;
     if (name) document.title = name + " – practice by pen";
     menu();
-    const hash = fromHash(), kept = shelf.get("exam"), id = hash ? hash.id : S.exams.some(x => x.id === kept) ? kept : S.exams.length ? S.exams[0].id : null;
+    const hash = fromHash(), kept = shelf.get("exam"), id = hash ? hash.id : S.exams.some(x => x.id === kept) ? kept : S.exams.length ? family.get(S.exams[0].id)[0].id : null;
     if (!id) { if (S.kind === "browser") welcome(); else stack.replaceChildren(make("p", { className: "wait", textContent: "There is no exam in this course yet." })); }
     else open(id, old && old.exam === id ? old : hash && hash.q ? { q: hash.q } : null);
     connect();

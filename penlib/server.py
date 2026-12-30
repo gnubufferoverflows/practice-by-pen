@@ -236,7 +236,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         do, _, at = rest[4:].partition("/")
         if (how, do) == ("GET", "course"):
             meta, notes = c.about()
-            return self.give({"course": {"meta": meta, "notes": notes}, "exams": [{k: x[k] for k in ("id", "title", "group")} for x in c.exams()], "ai": AI.describe(self.server.ai())})
+            return self.give({"course": {"meta": meta, "notes": notes}, "exams": [{k: x[k] for k in ("id", "title", "group", "version")} for x in c.exams()], "ai": AI.describe(self.server.ai())})
         if (how, do) == ("GET", "exam"):
             for x in c.exams():
                 if x["id"] == at:

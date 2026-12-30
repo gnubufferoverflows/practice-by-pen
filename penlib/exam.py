@@ -81,6 +81,12 @@ def letters(answer):
     return re.findall(r"[A-Z]", m[1]) if m else None
 
 
+def version(s):
+    """"b" and "B" are the same version; "" if the file has no such line"""
+    s = str(s or "").strip()
+    return s.upper() if len(s) == 1 else s
+
+
 def clean(rows):
     return "" if rows is None else re.sub(r"^(?:[ \t]*\n)+|\s+$", "", "\n".join(rows))
 
@@ -114,6 +120,7 @@ def parse(source, course=None):
         else:
             i += 1
     X["title"] = meta.get("title") or ""
+    X["version"] = version(meta.get("version"))
 
     q = p = fence = None
     body, level, before = intro, 0, []

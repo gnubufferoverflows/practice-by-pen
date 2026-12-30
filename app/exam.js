@@ -39,6 +39,7 @@ const Exam = (() => {
     return m ? m[1].match(/[A-Z]/g) : null;
   }
 
+  const version = s => { s = String(s || "").trim(); return s.length === 1 ? s.toUpperCase() : s; };      // "b" and "B" are the same version
   function parse(source, course = {}) {                 // course: what course.md says, for example the paper style for all exams
     const rows = String(source).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").split("\n"), problems = [], meta = {};
     const error = (line, text) => problems.push({ line, level: "error", text }), warn = (line, text) => problems.push({ line, level: "warning", text });
@@ -54,6 +55,7 @@ const Exam = (() => {
       if (i >= rows.length) { error(from, "The block at the top begins with --- but does not end with ---."); i = from; } else i++;
     }
     X.title = meta.title || "";
+    X.version = version(meta.version);
 
     let q = null, p = null, body = X.intro, level = 0, before = [], fence = null;
     const newPart = (id, label, title, pts, line) => { p = { id, label, title, points: pts, line, text: [], answer: null, solution: null, hint: null, marking: null, space: null, paper: null, heads: [] }; q.parts.push(p); body = p.text; return p; };

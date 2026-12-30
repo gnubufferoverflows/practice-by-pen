@@ -62,7 +62,7 @@ Marking notes say what the points are for: "2 points for the shift of the supply
 
 ## Before you hand it over
 
-- The first exam may be a little easier, the last one is like the real one or is the real one.
-- Every type of the plan is there. No question appears twice in the set with the same idea and only other numbers.
+- Each exam is as hard as the real one, from the first to the last. The last one can be the real past paper.
+- Every type of the plan is there. No question appears twice in the set with the same idea and only other numbers. ([Versions](exam-format.md#versions-of-an-exam) are the exception: they are made to be that.)
 - You have solved every question yourself, without looking at the solution, and got the same result.
 - Names of people in the questions are invented.

@@ -11,7 +11,7 @@ APP = ROOT / "app"
 
 def page(course):
     meta, notes = course.about()
-    exams = [{"id": x["id"], "title": x["title"], "group": x["group"], "text": x["file"].read_text(encoding="utf-8-sig")} for x in course.exams()]
+    exams = [{"id": x["id"], "title": x["title"], "group": x["group"], "version": x["version"], "text": x["file"].read_text(encoding="utf-8-sig")} for x in course.exams()]
     if not exams:
         raise Problem("This course has no exam yet.")
     files, all_ = {}, "\n".join(x["text"] for x in exams)

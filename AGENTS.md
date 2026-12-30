@@ -78,6 +78,16 @@ This makes `courses/cell-biology/` with `course.md`, `exams/` and `figures/`. Th
 
 **Hints** give the next idea or question, never the answer.
 
+### Versions of an exam
+
+A version is the same exam with other numbers or very small changes. The student picks it beside the exam and can practise the same kind of exam again. Make versions when the student asks for them, or offer them once when the set is finished. They are not more exams in the plan.
+
+- Copy `exams/exam-1.md` to `exams/exam-1-b.md`, keep the `title`, and add `version: B` at the top ([docs/exam-format.md](docs/exam-format.md#versions-of-an-exam)).
+- Keep the questions, parts, points and order, the difficulty and the kind of answer. Change numbers, functions, names, data, examples or the order of choices.
+- Change enough that the answer of version A does not give away the answer of B, and keep the work by hand as easy or hard as before. Without a calculator, the numbers still have to come out well.
+- Write the answers, hints, solutions and marking notes again for the new numbers. Work out every result from the start, with code if you can; do not only edit the old text. The new numbers must not make a question trivial or impossible, for example through a zero, a double root or a matrix that has no inverse, unless version A has this, too.
+- Check them like every exam (step 5). `pen.py check` tells you if a version is built differently from version A, or if it is still the same text.
+
 ### Figures
 
 Many exams have figures. A question that needs one is worth nothing without it.
@@ -138,7 +148,7 @@ Then tell the student in a few lines: how to start the page, which exams there a
 - Feedback comes by itself after a pause, but only when a good part of the work is done or something is clearly wrong. **Check now** asks for it at once. With `chat`, **Automatic feedback** starts switched off, so say that the student presses **Check now**.
 - With the violet pen the student can write a question on the paper, for example "why is this wrong?".
 - Every part has a hint and a solution. **Save as PDF** gives the paper with the writing and the feedback.
-- They can always come back to you and ask about their work.
+- They can always come back to you and ask about their work, and for another version of an exam with other numbers.
 
 ## 8. Later: read the work and help
 
@@ -151,7 +161,7 @@ When you talk about the work:
 - Answer the question that was asked, in simple words. There are no stupid questions.
 - The time they needed is in the report for you. Mention it only if they ask: many students work slowly at first, and it discourages them.
 
-**When the student has begun an exam, do not change the numbers of its questions and parts or the name of its file.** The writing belongs to these numbers. Correcting a word, a solution or a figure is fine, and the page shows it after a reload. Never write in the folder `work/`.
+**When the student has begun an exam, do not change the numbers of its questions and parts or the name of its file.** The writing belongs to these numbers. Correcting a word, a solution or a figure is fine, and the page shows it after a reload. Never write in the folder `work/`. A new version is a new file, so you can add it at any time.
 
 ## Rules
 

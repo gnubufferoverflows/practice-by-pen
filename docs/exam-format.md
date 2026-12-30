@@ -74,6 +74,7 @@ $70\ \text{ml}\cdot 65=4550\ \text{ml}=4.55\ \text{l}$ in one minute.
 | Key | Meaning |
 |---|---|
 | `title` | the name of the exam |
+| `version` | `B`, `C`, `D` ...: this file is the same exam with other numbers, see [Versions of an exam](#versions-of-an-exam) |
 | `minutes` | how long the real exam takes; it is only printed, nothing counts down |
 | `paper` | what the space for writing looks like: `blank`, `lines`, `grid`, `dots` or `staff` (for music) |
 | `group` | a heading in the list of exams, for example `Past exams` |
@@ -84,6 +85,12 @@ $70\ \text{ml}\cdot 65=4550\ \text{ml}=4.55\ \text{l}$ in one minute.
 `language` decides the language of the feedback and of printed words such as "Question" and "points". The page has these words for English, German, French, Spanish, Italian, Portuguese, Dutch, Chinese, Japanese and Korean. For another language set `labels` with `question`, `points`, `point`, `minutes`, `name` and `total`.
 
 What stands between this block and the first question is printed at the top of the exam.
+
+## Versions of an exam
+
+A version is the same exam with other numbers or very small changes, so that a student can do it again without knowing the answers. Give the file the same `title` (and `group`) as the first one and add `version: B`, then `C`, `D` and so on. The first file needs no such line: it is version A. Name the files after the first one, for example `exam-1.md`, `exam-1-b.md`, `exam-1-c.md`.
+
+The page then has one entry for the exam, and a second menu beside it for the version. Each version keeps its own writing and feedback.
 
 ## Questions and parts
 

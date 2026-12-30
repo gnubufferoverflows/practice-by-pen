@@ -4,7 +4,7 @@ import re
 import time
 
 from . import draw
-from .course import Problem
+from .course import Problem, names
 from .exam import num
 from .server import fetch
 
@@ -47,14 +47,15 @@ def ink(folder, exam):
 
 def summary(course):
     """One line for every exam"""
-    out = []
-    for x in course.exams():
+    out, exams = [], course.exams()
+    called = names(exams)
+    for x in exams:
         d, e = about(course, x["id"]), x["exam"]
         if not d:
-            out.append(f"{x['id']}: {x['title']}. Not started.")
+            out.append(f"{x['id']}: {called[x['id']]}. Not started.")
             continue
         got, seen, of = score(e, d)
-        out.append(f"{x['id']}: {x['title']}. Last worked on {clock(d.get('last'))}. " + (f"{num(got)} points for the parts with feedback, which have {num(of)} of the {num(e['points'])} points." if seen else "No feedback yet."))
+        out.append(f"{x['id']}: {called[x['id']]}. Last worked on {clock(d.get('last'))}. " + (f"{num(got)} points for the parts with feedback, which have {num(of)} of the {num(e['points'])} points." if seen else "No feedback yet."))
     return out
 
 
@@ -76,14 +77,15 @@ def score(e, d, q=None):
 
 def report(course, exam, only=None, history=False):
     """Everything about the work on one exam; only: the number of a question"""
-    x = next((x for x in course.exams() if x["id"] == exam), None)
+    exams = course.exams()
+    x = next((x for x in exams if x["id"] == exam), None)
     if not x:
-        raise Problem(f'There is no exam "{exam}". There is: ' + ", ".join(x["id"] for x in course.exams()))
-    e, d, out = x["exam"], about(course, exam), []
+        raise Problem(f'There is no exam "{exam}". There is: ' + ", ".join(x["id"] for x in exams))
+    e, d, out, name = x["exam"], about(course, exam), [], names(exams)[exam]
     if not d:
-        return f"{x['title']}: nothing has been written yet."
+        return f"{name}: nothing has been written yet."
     sheets, (got, seen, of) = ink(course.work, exam), score(e, d)
-    out.append(f"{x['title']} ({exam})")
+    out.append(f"{name} ({exam})")
     out.append(f"Last worked on: {clock(d.get('last'))}, at question {d.get('at')}." + (f" So far {num(got)} points, for parts with {num(of)} of the {num(e['points'])} points." if seen else ""))
     out.append('"read as" is what the AI for the feedback has read. It can be wrong: look at the pictures before you call something a mistake.')
     for q in e["questions"]:
