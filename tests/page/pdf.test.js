@@ -1,0 +1,40 @@
+// "Save as PDF": all questions as A4 pages with the writing, the marks and the feedback.
+"use strict";
+const { server, page, is, end, sleep } = require("../lib/bench.js"), mixed = require("../lib/mixed.js"), fs = require("fs"), path = require("path");
+(async () => {
+  const srv = await server(mixed.course()), p = await page(srv, "pdf", { sheets: 5, fast: 4, settings: { allowed: "claude:Claude", auto: false } });
+  await p.ev(`Host.give=async(name,blob)=>{const a=new Uint8Array(await blob.arrayBuffer());let s="";for(let i=0;i<a.length;i+=32768)s+=String.fromCharCode(...a.subarray(i,i+32768));window.FILE={name,type:blob.type,data:btoa(s)}}`);
+  await p.look("s-1.2-1", 40);
+  await p.write("s-1.2-1", w => { w.text("cell wall", 100, 20, 14); w.text("is stiff", 100, 50, 14); w.text("without", 100, 80, 14); });
+  await p.look("s-q1", 90);
+  await p.write("s-q1", w => w.stroke([[230, 110], [330, 120], [340, 190], [240, 200], [230, 110]], 20));
+  await p.ev(`H.mode="wrong";H.bad=3`);
+  await p.clickOn("#check");
+  await p.until(`/Checked at/.test(document.getElementById("state").textContent)`, 9000);
+  await p.press("1.2", "Solution");
+  await p.key("a");
+  await p.look("s-1.2-1", 100);
+  await p.write("s-1.2-1", w => w.text("why is it so", 100, 125, 13));
+  await p.until(`/The fluid/.test(document.getElementById("asked").innerText)`, 9000);
+  await p.clickOn('#tabs [data-q="2"]');
+  await p.look("s-2-1", 40);
+  for (let i = 0; i < 3; i++) await p.clickOn('[aria-label="More space for question 2"]');
+  for (let i = 0; i < 9; i++) { if (i % 3 === 0) await p.look(`s-2-${i < 6 ? 1 : 2}`, i < 6 ? i * 55 + 40 : 60); await p.write("s-2-1", w => w.text("the sun stands high", 90, 20 + i * 48, 15), { seed: i + 1 }); }
+  await p.ev(`document.getElementById("menu").showPopover();document.getElementById("pdf").click()`);
+  is("while it works", await p.text("#pdf"), "Preparing…");
+  const done = await p.until("window.FILE", 20000);
+  is("a file", !!done, true);
+  const f = await p.ev("FILE"), b = Buffer.from(f.data, "base64"), s = b.toString("latin1");
+  if (process.env.OUT) fs.writeFileSync(path.join(process.env.OUT, "work.pdf"), b);
+  is("name and type", [f.name, f.type], [/^science-mixed-exam-\d{4}-\d\d-\d\d\.pdf$/.test(f.name) ? f.name : "wrong", "application/pdf"]);
+  is("form", [s.startsWith("%PDF-1.4"), s.trimEnd().endsWith("%%EOF")], [true, true]);
+  const pages = (s.match(/\/Type\/Page\/Parent/g) || []).length, names = [...s.matchAll(/<<\/Title<FEFF([0-9A-F]+)>/g)].map(m => Buffer.from(m[1], "hex").swap16().toString("utf16le"));
+  is("pages", pages >= 6 && pages <= 10, true);
+  is("bookmarks", names, ["Science: Mixed exam", "Question 1: Cells", "Question 2: A long answer", "Question 3: Words", "Question 4: From the scanner", "Question 5: Which one?", "Feedback"]);
+  const at = +/startxref\n(\d+)/.exec(s)[1], rows = s.slice(at).split("\n").slice(3).filter(r => / 00000 n $/.test(r));
+  is("every object is where the table says", rows.every((r, i) => s.startsWith(`${i + 1} 0 obj`, +r.slice(0, 10))), true);
+  is("small enough to send", b.length < 6e6, true);
+  is("the menu is closed", await p.ev(`document.getElementById("menu").matches(":popover-open")`), false);
+  is("messages of the browser", p.logs.filter(l => !/map\.png|404/.test(l)), []);
+  await end("pdf", p, srv);
+})().catch(x => { console.log("BROKEN", x.stack || x); process.exit(1); });
