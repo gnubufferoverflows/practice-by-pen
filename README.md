@@ -34,7 +34,7 @@ Your exam has diagrams, photos, maps or sheet music? They are printed on the pap
 3. **Paste this:**
 
    ```text
-   Get the repository practice-by-pen from [ADDRESS OF THIS REPOSITORY] and follow its AGENTS.md.
+   Get the repository practice-by-pen from https://github.com/gnubufferoverflows/practice-by-pen and follow its AGENTS.md.
    Set up "practice by pen" for my course. My material is in the files I gave you.
    ```
 
