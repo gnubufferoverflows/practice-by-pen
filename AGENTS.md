@@ -53,6 +53,7 @@ Write the plan into `courses/NAME/plan.md` (make the folder first, see step 4). 
 
 - **As few exams as cover everything**, often three to six. A huge pile discourages, and nobody works through it.
 - **Each one is like the real exam:** the same number of questions, points and minutes, the same mix of types, the same difficulty. Do not make one exam for each topic.
+- **The teacher's exam sets the level.** Measure each question against it: how much to write, how many steps, how deep the proofs. Do not build a difficulty curve, neither inside an exam nor from the first exam to the last. A past exam rarely shows every topic that can come, so cover the other topics too, at the same level. If all types do not fit at this level, ask fewer things in each question or add an exam; do not make questions harder or longer to squeeze them in.
 - **Every type appears**, the usual ones in every exam and the rare ones at least once in the set. Spread them evenly, so that each exam alone is a fair sample.
 - **New questions, in your own words**, with other numbers, texts, examples and figures. Do not copy questions from a book or a past exam and call them new.
 - **A past exam from the teacher** can be the last one of the set. Copy it as it is, with your own solutions, and put `group: Past exams` at the top of the file. The student can then do it under real conditions at the end.
