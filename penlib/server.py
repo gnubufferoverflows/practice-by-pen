@@ -8,6 +8,7 @@ import queue
 import re
 import secrets
 import socket
+import socketserver
 import sys
 import threading
 import time
@@ -88,6 +89,10 @@ def lan_key():
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = os.name != "nt"                 # on Windows two servers would share the port
+
+    def server_bind(self):                                # not the one of HTTPServer, which looks up this computer's name: on a Mac that can take half a minute
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def __init__(self, port, courses=None, lan=False, settings=None, keep=None, host=None):
         lan = lan or bool(host)                           # host: one address of this computer only, for example the one of a private network

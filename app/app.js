@@ -1103,7 +1103,7 @@
         for (const m of r.a.matchAll(/\[\[(\d+)\]\]/g)) { const g = linesOf(e, u).find(g => g.n === +m[1]); if (g) at[g.n] = g.key; }      // the link leads to this line, also if its number changes later
         const x = { t, u: u.id, from: Math.min(...times), ...(found ? { k: found.lines.map(g => g.key).join(" ") } : { to: Math.max(...times) }), q: r.q, a: r.a, at };
         e.D.asks[q.n] = asksOf(e, q).concat(x).slice(-KEEP);
-        for (let list; JSON.stringify(e.D).length > 2e5 && (list = Object.values(e.D.asks).sort((x, y) => y.length - x.length)[0]).length > 1;) list.shift();      // one saved document has room for 256 KB
+        shortenAsks(e.D);
         unfolded.clear();                               // only the newest answer is open
         e.dirty = true;
         saveSoon(e);
@@ -1522,7 +1522,7 @@
     const here = R.where === "browser";
     $("saved").textContent = R.state === "off" ? "Saved in this browser only" : e.trouble || (e.slow && !e.ready) ? R.where === "online" ? "Not saved online yet" : "Not saved yet" : e.unsaved || e.saving ? "Saving…" : e.ready ? here ? "Saved in this browser" : "Saved" : "";
   }
-  async function save(e) {
+  async function save(e, leaving) {                     // leaving: the page is being closed or put away
     clearTimeout(e.saveTimer);
     keep(e);
     if (R.state === "off") { e.unsaved = 0; return note(e); }
@@ -1537,7 +1537,7 @@
       // A write replaces the whole entry, so what is stored is read first, and the two are put together.
       for (const s of all(e)) if (s.dirty && s.sure) {
         const doc = R.db.doc(`${path}/ink/${s.id}`);
-        join(e, s, await stored(doc, () => s.heard));
+        if (!leaving || !(Date.now() - s.looked < 10000)) { join(e, s, await stored(doc, () => s.heard)); s.looked = Date.now(); }      // leaving leaves no time to read first, unless it was done a moment ago
         let list = s.strokes.map(Ink.encode);
         if (JSON.stringify(list).length > 235000) { s.strokes = s.strokes.map(Ink.light); list = s.strokes.map(Ink.encode); }      // a very full sheet: fewer points for each stroke
         if (JSON.stringify(list).length > 255000) throw { code: "full" };
@@ -1547,7 +1547,14 @@
         if (!s.dirty) shelf.drop(shelfName(e, s));
       }
       for (const id in e.logs) { const l = e.logs[id]; if (l.dirty && l.sure) { const doc = R.db.doc(`${path}/log/${id}`); addLog(l, await stored(doc)); l.dirty = false; try { await doc.set({ v: 1, c: l.c }); } catch (x) { l.dirty = true; throw x; } } }
-      if (e.dirty && e.sure) { const doc = R.db.doc(path); takeStored(e, await stored(doc)); e.dirty = false; try { await doc.set(copy(e.D)); } catch (x) { e.dirty = true; throw x; } }
+      if (e.dirty && e.sure) {
+        const doc = R.db.doc(path), snap = await stored(doc);
+        if (canon(snap.exists ? snap.data() : null) !== e.known) takeStored(e, snap);      // written elsewhere since this page last saw it
+        if (shortenAsks(e.D) && E === e) asked();
+        const data = copy(e.D);
+        e.dirty = false;
+        try { await doc.set(data); e.known = canon(data); } catch (x) { e.dirty = true; throw x; }
+      }
       e.trouble = false;
     } catch (x) {
       const code = x && x.code;
@@ -1573,8 +1580,8 @@
     }
     throw { code: "unavailable" };                      // nothing is written, and it is tried again soon
   }
-  addEventListener("visibilitychange", () => { if (E && document.hidden) { beat(); last = 0; if (E.dirty || E.unsaved) save(E); } });
-  addEventListener("pagehide", () => { if (E && (E.dirty || E.unsaved)) save(E); });
+  addEventListener("visibilitychange", () => { if (E && document.hidden) { beat(); last = 0; if (E.dirty || E.unsaved) save(E, true); } });
+  addEventListener("pagehide", () => { if (E && (E.dirty || E.unsaved)) save(E, true); });
 
   // Every check is kept, so that the chat can see how an answer developed.
   async function log(e, u, entry) {                     // told: the parts whose feedback was shown at that moment; the others were only read
@@ -1656,6 +1663,12 @@
     if (T.last > D.last) { D.last = T.last; if (!e.acts.length && T.at) D.at = T.at; }
     return { news, more };
   }
+  const canon = x => JSON.stringify(x, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v);      // the same text for the same content
+  function shortenAsks(D) {                             // one saved document has room for 256 KB: the oldest questions go first
+    let cut = false;
+    for (let list; JSON.stringify(D).length > 2e5 && (list = Object.values(D.asks).sort((x, y) => y.length - x.length)[0] || []).length > 1; cut = true) list.shift();
+    return cut;
+  }
   function takeStored(e, snap) {                        // puts the stored exam and the state of this page together, and shows what is new
     const r = takeDoc(e, snap.exists ? snap.data() : null);
     if (r.news && E === e) { hold(() => spaces(e)); for (const u of e.units) refresh(e, u); asked(); state(); }
@@ -1688,6 +1701,7 @@
       const first = !e.sure, { more } = takeStored(e, snap);
       usedBefore();
       if (snap.metadata.fromCache) return;
+      e.known = canon(snap.exists ? snap.data() : null);
       e.sure = true;
       if (more && (!first || Object.keys(e.D.u).length)) { e.dirty = true; saveSoon(e); }
       if (!e.placed) { e.placed = true; const n = placeIn(e, e.D.at); if (E === e && !e.acts.length && desk.scrollTop < 40 && n !== e.papers[0].n) goTo(n); }

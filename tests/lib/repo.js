@@ -3,7 +3,7 @@
 const { spawn, spawnSync } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path"), python = require("./python.js"), ROOT = path.join(__dirname, "../..");
 function repo(name, course) {
   const [program, ...first] = python(), dir = fs.mkdtempSync(path.join(os.tmpdir(), "pen-repo-")), at = path.join(dir, "courses", name), open = [];
-  for (const f of ["app", "penlib", "examples", "pen.py"]) fs.cpSync(path.join(ROOT, f), path.join(dir, f), { recursive: true, filter: s => !/__pycache__|[\\/]work([\\/]|$)/.test(s) });
+  for (const f of ["app", "penlib", "examples", "pen.py"]) fs.cpSync(path.join(ROOT, f), path.join(dir, f), { recursive: true, filter: s => !/__pycache__|(^|[\\/])work([\\/]|$)/.test(path.relative(ROOT, s)) });      // the project itself may be in a folder called work
   fs.mkdirSync(path.join(at, "exams"), { recursive: true });
   fs.writeFileSync(path.join(at, "course.md"), `---\n${Object.entries(course.meta).map(([k, v]) => `${k}: ${v}`).join("\n")}\n---\n\n${course.notes || ""}\n`);
   for (const x of course.exams) fs.writeFileSync(path.join(at, "exams", x.id + ".md"), x.text);

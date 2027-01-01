@@ -82,5 +82,29 @@ const free = () => new Promise(ok => { const s = require("net").createServer().l
   await p.ev(`H.cached = false`);
   is("and it is saved when the storage is there again", [await p.until(`document.getElementById("saved").textContent==="Saved"`, 9000), stored().length > before.split(",").length + 2, stored().includes("zz9")], [true, true, true]);
   is("no writing over an own save", art.stats.over, 0);
-  await end("devices", p, art);
+
+  // closing right after writing: there is no time to read first, but the page has just read, so it is saved at once
+  const q = await page(art, "devices-closing", { sheets: 5, fast: 4, settings: { allowed: "claude:Claude", auto: false } });
+  await q.look("s-1.2-1", 40);
+  await q.write("s-1.2-1", w => w.text("more", 100, 118, 14), { seed: 4 });
+  await q.saved();
+  const had = stored().length;
+  await q.write("s-1.2-1", w => w.text("last", 100, 150, 14), { seed: 5 });
+  await q.close();
+  for (let i = 0; i < 40 && stored().length <= had; i++) await sleep(100);
+  is("what was written just before closing is saved", stored().length > had + 2, true);
+
+  // a very full exam: the oldest question goes, and reading the storage before saving does not bring it back
+  const full = await server(mixed.course()), T = Date.now() - 1e8, exam = "data/users/u_1/mixed", now = () => full.docs.get(exam);
+  full.docs.set(exam, { v: 1, exam: 1, first: 1, last: 2, at: 1, u: {}, gone: {}, over: {}, hints: {}, shown: {}, extra: {}, secs: {}, input: {},
+    asks: { 2: Array.from({ length: 20 }, (_, i) => ({ t: T + i * 1e5, u: "2", from: T + i * 1e5, to: T + i * 1e5, q: "why " + i, a: "x".repeat(9850), at: {} })) } });
+  const r = await page(full, "devices-full", { sheets: 5, fast: 4, settings: { allowed: "claude:Claude" } });
+  await r.ev(`H.reply = "ASKED why?\\nANSWER " + "y".repeat(3000)`);
+  await r.look("s-1.2-1", 40);
+  await r.clickOn("#ask");
+  await r.write("s-1.2-1", w => w.text("why", 100, 60, 14));
+  for (let i = 0; i < 80 && !(now().asks["1"] || []).length; i++) await sleep(100);
+  await r.saved();
+  is("the oldest question has made room", [now().asks["2"].length, now().asks["2"][0].q, (now().asks["1"] || []).length, JSON.stringify(now()).length < 200100], [19, "why 1", 1, true]);
+  await end("devices", p, r, art, full);
 })();
