@@ -45,6 +45,7 @@ function server(course, built) {
 // A host as a Claude artifact has it: storage, and an AI that answers in the agreed form. window.H is the control desk:
 //   mode    right | wrong | odd | the code of an error        reply    the answer to a question by hand
 //   when    "wait": the AI does not want to speak yet          done     the AI calls every part finished
+//   cached  true: a read gives a copy that the storage has not confirmed, as when it cannot be reached
 //   asked   all requests so far { text, blobs, tier }
 const PACE = k => k ? `{ const k = ${k}, T = window.setTimeout.bind(window), D = Date.now.bind(Date), t0 = D(); window.setTimeout = (f, ms = 0, ...a) => T(f, ms / k, ...a); Date.now = () => Math.round(t0 + (D() - t0) * k); }` : "";      // the clock of the page runs faster, so that a test does not wait for the pauses
 const HOST = (o = {}) => `
@@ -55,7 +56,7 @@ window.H = { reply: "ASKED what is a stroma?\\nANSWER The fluid **around** the t
   const tell = (p, data, cache, own) => { for (const f of subs.get(p) || []) f(snap(p.split("/").pop(), data, cache, own)); };
   const good = p => { const n = p.split("/"); if (n.length % 2 || n.some(x => !/^[\\w.~:@+-]+$/.test(x))) throw new TypeError("bad path " + p); if (!p.startsWith("data/users/u_1/")) throw new TypeError("foreign path " + p); };
   const db = { doc: p => { good(p); return {
-    get: async () => { const x = await (await fetch("/db/get?p=" + encodeURIComponent(p))).json(); if (x.fail) throw { code: x.fail, message: "" }; return snap(p.split("/").pop(), x.data, false, false); },
+    get: async () => { const x = await (await fetch("/db/get?p=" + encodeURIComponent(p))).json(); if (x.fail) throw { code: x.fail, message: "" }; return snap(p.split("/").pop(), x.data, !!H.cached, false); },
     set: async data => { const text = JSON.stringify(data); if (text.length > 256 * 1024) throw { code: "invalid_argument", message: "too big" }; const body = JSON.parse(text); setTimeout(() => tell(p, body, false, true)); const x = await (await fetch("/db/set", { method: "POST", body: JSON.stringify({ p, data: body }) })).json(); if (x.fail) throw { code: x.fail, message: "" }; },
     onSnapshot: (next, err) => { H.subs++; if (!subs.has(p)) subs.set(p, new Set()); subs.get(p).add(next);
       if (!es) { es = new EventSource("/db/live"); es.onmessage = e => { const { p, data } = JSON.parse(e.data); tell(p, data, false, false); }; }

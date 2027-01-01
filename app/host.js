@@ -78,18 +78,19 @@ const Host = (() => {
   // ---------------------------------------------------------------- the storage: doc(path) with get, set and onSnapshot, as a Claude artifact has it
   const snap = (data, own) => ({ exists: !!data, data: () => data || undefined, metadata: { fromCache: false, hasPendingWrites: !!own } });
   function database({ read, write, live }) {            // live(tell, again): calls tell(path, data) for news, and again() if news can be missing
-    const subs = new Map();
+    const subs = new Map(), times = new Map();
     let on = false;
-    const tell = (p, data, own) => { for (const f of subs.get(p) || []) f(snap(data, own)); };
-    const again = () => { for (const p of subs.keys()) if (subs.get(p).size) read(p).then(d => tell(p, d)).catch(() => {}); };
+    const tell = (p, data, own) => { times.set(p, (times.get(p) || 0) + 1); for (const f of subs.get(p) || []) f(snap(data, own)); };
+    const fresh = async p => { let n, d; do { n = times.get(p); d = await read(p); } while (times.get(p) !== n); return d; };      // a read that something newer has overtaken is done again
+    const again = () => { for (const p of subs.keys()) if (subs.get(p).size) fresh(p).then(d => tell(p, d)).catch(() => {}); };
     return { doc: p => ({
-      get: async () => snap(await read(p)),
+      get: async () => snap(await fresh(p)),
       set: async data => { const body = JSON.parse(JSON.stringify(data)); await write(p, body); tell(p, body); },
       onSnapshot(next, lost) {
         if (!on) { on = true; live(tell, again); }
         if (!subs.has(p)) subs.set(p, new Set());
         subs.get(p).add(next);
-        read(p).then(d => { if (subs.get(p).has(next)) next(snap(d)); }).catch(x => { if (subs.get(p).delete(next)) lost(x); });
+        fresh(p).then(d => { if (subs.get(p).has(next)) next(snap(d)); }).catch(x => { if (subs.get(p).delete(next)) lost(x); });
         return () => subs.get(p).delete(next);
       }
     }) };
@@ -98,7 +99,14 @@ const Host = (() => {
   const onServer = () => { const url = p => "api/doc/" + p.split("/").map(encodeURIComponent).join("/"); return database({
     read: async p => (await (await call(url(p))).json()).data,
     write: async (p, data) => { await call(url(p), { method: "PUT", headers: { "Content-Type": "application/json", "X-Pen": ME }, body: JSON.stringify(data) }); },
-    live(tell, again) { const s = new EventSource("api/live?me=" + ME); let lost = false; s.onmessage = e => { const x = JSON.parse(e.data); tell(x.p, x.data); }; s.onerror = () => { lost = true; }; s.onopen = () => { if (lost) { lost = false; again(); } }; }
+    live(tell, again) {
+      let s, lost = false;
+      const connect = () => { s = new EventSource("api/live?me=" + ME); s.onmessage = e => { const x = JSON.parse(e.data); tell(x.p, x.data); }; s.onerror = () => { lost = true; }; s.onopen = () => { if (lost) { lost = false; again(); } }; };
+      const back = () => { if (!document.hidden) { s.close(); connect(); again(); } };     // a device that has slept does not always notice that its connection is gone
+      connect();
+      document.addEventListener("visibilitychange", back);
+      addEventListener("online", back);
+    }
   }); };
   const inBrowser = () => { const other = "BroadcastChannel" in window ? new BroadcastChannel("practice-by-pen") : null; return database({
     read: async p => (await table("work", "readonly", s => s.get(p))) || null,

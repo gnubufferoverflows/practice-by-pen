@@ -1533,17 +1533,21 @@
     const path = pathOf(e);
     let wait = 0;
     try {
+      // Another device may have written since this page last heard from it, for example a tablet that was asleep.
+      // A write replaces the whole entry, so what is stored is read first, and the two are put together.
       for (const s of all(e)) if (s.dirty && s.sure) {
+        const doc = R.db.doc(`${path}/ink/${s.id}`);
+        join(e, s, await stored(doc, () => s.heard));
         let list = s.strokes.map(Ink.encode);
         if (JSON.stringify(list).length > 235000) { s.strokes = s.strokes.map(Ink.light); list = s.strokes.map(Ink.encode); }      // a very full sheet: fewer points for each stroke
         if (JSON.stringify(list).length > 255000) throw { code: "full" };
         s.sent = new Set(s.strokes.map(k => k.id));
         s.dirty = false;
-        try { await R.db.doc(`${path}/ink/${s.id}`).set({ v: 1, t: s.t, s: list }); s.base = s.sent; } catch (x) { s.dirty = true; throw x; } finally { s.sent = new Set(); }
+        try { await doc.set({ v: 1, t: s.t, s: list }); s.base = s.sent; } catch (x) { s.dirty = true; throw x; } finally { s.sent = new Set(); }
         if (!s.dirty) shelf.drop(shelfName(e, s));
       }
-      for (const id in e.logs) { const l = e.logs[id]; if (l.dirty && l.sure) { l.dirty = false; try { await R.db.doc(`${path}/log/${id}`).set({ v: 1, c: l.c }); } catch (x) { l.dirty = true; throw x; } } }
-      if (e.dirty && e.sure) { e.dirty = false; try { await R.db.doc(path).set(copy(e.D)); } catch (x) { e.dirty = true; throw x; } }
+      for (const id in e.logs) { const l = e.logs[id]; if (l.dirty && l.sure) { const doc = R.db.doc(`${path}/log/${id}`); addLog(l, await stored(doc)); l.dirty = false; try { await doc.set({ v: 1, c: l.c }); } catch (x) { l.dirty = true; throw x; } } }
+      if (e.dirty && e.sure) { const doc = R.db.doc(path); takeStored(e, await stored(doc)); e.dirty = false; try { await doc.set(copy(e.D)); } catch (x) { e.dirty = true; throw x; } }
       e.trouble = false;
     } catch (x) {
       const code = x && x.code;
@@ -1560,6 +1564,15 @@
     else if (!e.trouble && (e.unsaved || all(e).some(s => s.dirty && s.sure))) saveSoon(e);
     note(e);
   }
+  const within = (ms, p) => new Promise((ok, no) => { const t = setTimeout(no, ms, { code: "unavailable" }); p.then(x => { clearTimeout(t); ok(x); }, x => { clearTimeout(t); no(x); }); });
+  async function stored(doc, news = () => 0) {          // what the storage holds now, not what this page remembers of it
+    for (let n = 0; n < 3; n++) {
+      const before = news(), snap = await within(20000, doc.get());
+      if (snap.metadata.fromCache) break;               // the storage cannot be reached
+      if (news() === before) return snap;               // else something newer has arrived during the read: once more
+    }
+    throw { code: "unavailable" };                      // nothing is written, and it is tried again soon
+  }
   addEventListener("visibilitychange", () => { if (E && document.hidden) { beat(); last = 0; if (E.dirty || E.unsaved) save(E); } });
   addEventListener("pagehide", () => { if (E && (E.dirty || E.unsaved)) save(E); });
 
@@ -1569,12 +1582,18 @@
     l.c.push(copy(entry));
     l.dirty = true;
     if (!l.sure && R.state === "on") try {
-      const snap = await R.db.doc(`${pathOf(e)}/log/${u.id}`).get(), d = snap.exists ? snap.data() : null;
-      if (!snap.metadata.fromCache) { const have = new Set(l.c.map(x => x.t)); l.c = (d && Array.isArray(d.c) ? copy(d.c) : []).filter(x => !have.has(x.t)).concat(l.c).sort((a, b) => a.t - b.t); l.sure = true; }
+      const snap = await R.db.doc(`${pathOf(e)}/log/${u.id}`).get();
+      if (!snap.metadata.fromCache) { addLog(l, snap); l.sure = true; }
     } catch { /* the next check tries again */ }
-    while (l.c.length > 60 || (l.c.length > 1 && JSON.stringify(l.c).length > 180000)) l.c.shift();
+    trim(l);
     if (l.sure) saveSoon(e);
   }
+  function addLog(l, snap) {                            // the checks that are stored and the ones of this page
+    const d = snap.exists ? snap.data() : null, have = new Set(l.c.map(x => x.t));
+    l.c = (d && Array.isArray(d.c) ? copy(d.c) : []).filter(x => !have.has(x.t)).concat(l.c).sort((a, b) => a.t - b.t);
+    trim(l);
+  }
+  function trim(l) { while (l.c.length > 60 || (l.c.length > 1 && JSON.stringify(l.c).length > 180000)) l.c.shift(); }
 
   // Two devices: the writing is put together stroke by stroke. "base" are the strokes that were stored at the last contact, "sent" the ones on their way.
   function listen(e, s) {
@@ -1584,15 +1603,20 @@
   function takeInk(e, s, snap) {
     const { fromCache, hasPendingWrites } = snap.metadata;
     if (hasPendingWrites || (fromCache && (s.sure || s.base.size || s.strokes.length))) return;       // an own save, or an older copy
-    const d = snap.exists ? snap.data() : null, theirs = (d && Array.isArray(d.s) ? d.s : []).map(Ink.decode).filter(Boolean), ids = new Set(theirs.map(k => k.id)), mine = new Set(s.strokes.map(k => k.id));
-    const strokes = theirs.filter(k => mine.has(k.id) || (!s.base.has(k.id) && !s.sent.has(k.id))).concat(s.strokes.filter(k => !ids.has(k.id) && !s.base.has(k.id)));
-    const same = strokes.length === mine.size && strokes.every(k => mine.has(k.id));
-    s.base = ids;
+    const differs = join(e, s, snap);
     if (!fromCache) {
+      s.heard = (s.heard || 0) + 1;
       s.sure = true;
-      s.dirty = strokes.length !== ids.size || strokes.some(k => !ids.has(k.id));
+      s.dirty = differs;
       if (s.dirty) saveSoon(e); else shelf.drop(shelfName(e, s));
     }
+    settled(e);
+  }
+  function join(e, s, snap) {                           // puts the stored strokes of a sheet and the ones here together; says whether the storage lacks something
+    const d = snap.exists ? snap.data() : null, theirs = (d && Array.isArray(d.s) ? d.s : []).map(Ink.decode).filter(Boolean), ids = new Set(theirs.map(k => k.id)), mine = new Set(s.strokes.map(k => k.id));
+    const strokes = theirs.filter(k => mine.has(k.id) || (!s.base.has(k.id) && !s.sent.has(k.id))).concat(s.strokes.filter(k => !ids.has(k.id) && !s.base.has(k.id)));
+    const same = strokes.length === mine.size && strokes.every(k => mine.has(k.id)), differs = strokes.length !== ids.size || strokes.some(k => !ids.has(k.id));
+    s.base = ids;
     if (!same) {
       s.strokes = strokes.sort(inOrder);
       if (strokes.length && e.spare[s.id] === s) spaceSheet(e, s.zone, s.no);      // written on another device, after the space was closed here
@@ -1601,7 +1625,7 @@
       for (const u of e.units) if (u.q === s.zone.q) { u.lines = null; marks(e, u); u.zones.forEach(z => knobs(e, z)); }
       state();
     }
-    settled(e);
+    return differs;
   }
   function takeDoc(e, T) {                              // the saved exam and the state of this page are put together: the newer entry wins
     const D = e.D;
@@ -1632,6 +1656,11 @@
     if (T.last > D.last) { D.last = T.last; if (!e.acts.length && T.at) D.at = T.at; }
     return { news, more };
   }
+  function takeStored(e, snap) {                        // puts the stored exam and the state of this page together, and shows what is new
+    const r = takeDoc(e, snap.exists ? snap.data() : null);
+    if (r.news && E === e) { hold(() => spaces(e)); for (const u of e.units) refresh(e, u); asked(); state(); }
+    return r;
+  }
   function settled(e) {                                 // once all saved writing is here: check what has no feedback yet
     if (e.ready || E !== e || !e.sure || !e.sheets.every(s => s.sure)) return;
     e.ready = true;
@@ -1656,8 +1685,7 @@
     for (const s of all(e)) s.sure = false;
     e.stop = R.db.doc(pathOf(e)).onSnapshot(snap => {
       if (snap.metadata.hasPendingWrites) return;
-      const { news, more } = takeDoc(e, snap.exists ? snap.data() : null), first = !e.sure;
-      if (news) { hold(() => spaces(e)); for (const u of e.units) refresh(e, u); asked(); state(); }
+      const first = !e.sure, { more } = takeStored(e, snap);
       usedBefore();
       if (snap.metadata.fromCache) return;
       e.sure = true;
