@@ -516,7 +516,7 @@
     const D = e.D, A = paperOf(e, u.q.n), a = A.ask, c = u.ctl, o = D.over[u.id], ids = u.parts.map(p => p.id), asks = asksIn(e, u), some = f => Object.fromEntries(ids.filter(id => D[f][id]).map(id => [id, D[f][id]]));
     const old = { rec: D.u[u.id], asks, hints: some("hints"), shown: some("shown"), h: u.zones.map(z => z.h), at: o ? o.at : 0 }, t = Math.max(Date.now(), o ? o.t + 1 : 0);
     clearTimeout(u.timer);
-    Object.assign(u, { timer: 0, pending: false, again: false, busy: false, byHand: false, live: null, ctl: null, held: "", error: "", focus: "", started: 0, times: 0, lines: null });
+    Object.assign(u, { timer: 0, pending: false, again: false, busy: false, byHand: false, re: 0, live: null, ctl: null, held: "", error: "", focus: "", started: 0, times: 0, lines: null });
     if (c && !e.units.some(v => v.ctl === c)) c.abort();                                  // an answer that is still on its way belongs to writing that is gone
     if (a.ctl && a.u === u) a.ctl.abort();
     if (a.later && a.later.u === u) a.later = null;
@@ -689,11 +689,40 @@
   const spoken = x => !!x && x.s !== "empty" && x.s !== "wait";                                  // the student has seen feedback for this part
   const quiet = (e, u) => { const r = e.D.u[u.id]; return !!r && (r.lines.some(l => l.h) || Object.values(r.parts).some(x => x.s === "wait")); };      // something was read, but not commented
 
-  async function check(e, list, byHand) {
+  // ---------- "You read it wrong" ----------
+  // A line can have "no": the readings that the student has rejected, and "is": what the student has said about it. Both stay with the line as long as its strokes stay
+  // the same, and the AI is told about them in every check. A rejected reading never counts again: a line that still has one is unclear (ok: -2).
+  // u.re in the saved work: the line that was read again last, k: its key, p: the part where the student has said it.
+  const bare = s => Exam.tokens(String(s)).map(x => x.t !== "math" ? x.s : x.s.replace(/\\[dt]frac(?![a-z])/gi, "\\frac").replace(/\\(?:(?:text|mathrm|operatorname|left|right|quad|qquad)(?![a-z])|[,;:! ])|\s+/gi, "")).join("").replace(/[{}$]/g, "").replace(/\s+/g, " ").replace(/(?<!\p{L}) | (?!\p{L})/gu, "");      // to compare two readings: without signs that change only the look of a formula. Spaces count only between two words
+  const rejected = (l, text = l.text) => !!l.no && l.no.some(x => bare(x) === bare(text));
+  const remarks = l => l && l.no ? { no: l.no, ...(l.is ? { is: l.is } : {}) } : {};
+  const onOption = g => printed(g) && !!g.z.part && g.z.part.kind === "choice";            // a mark on the printed options
+  const readings = (e, u, p) => {                       // the lines that the notes of a part can name, as they were read: [line on the paper, reading]
+    const rec = e.D.u[u.id], known = new Map((rec ? rec.lines : []).map(l => [l.k, l]));
+    return linesOf(e, u).map(g => [g, known.get(g.key)]).filter(([, l]) => l && !l.h && (u.parts.length === 1 || l.p === p.id || !u.parts.some(x => x.id === l.p)));
+  };
+  function misread(e, u, p, key, says = "") {
+    const rec = e.D.u[u.id], l = rec && rec.lines.find(x => x.k === key), g = linesOf(e, u).find(x => x.key === key);
+    if (!l || !g) return toast("This line has changed since the check. Press Check now.");
+    const before = u.ctl, part = rec.parts[p.id];
+    l.no = [...(l.no || []).filter(x => bare(x) !== bare(l.text)), l.text].slice(-4);
+    if (says) l.is = says;
+    l.ok = -2;
+    if (part) rec.parts[p.id] = { s: "wait", p: 0, say: "", hint: "", ...(part.won ? { won: part.won } : {}) };      // the feedback that rests on the wrong reading goes away at once
+    rec.t = Math.max(Date.now(), rec.t + 1);
+    log(e, u, { t: rec.t, by: "wrong", n: g.n, p: p.id, text: l.text, ...(says ? { is: says } : {}) });
+    e.dirty = true;
+    saveSoon(e);
+    check(e, [u], false, { k: key, p: p.id, n: g.n });
+    refresh(e, u);
+    if (before && !e.units.some(v => v.ctl === before)) before.abort();                  // a look that still had the old reading
+  }
+
+  async function check(e, list, byHand, re) {           // re: the line that was read wrong
     const q = list[0].q, full = list.filter(u => written(e, u)), now = batch(e, full), rest = full.filter(u => !now.includes(u));
     if (!now.length || !ai) return;
     let count = 0;
-    const work = now.map(u => { const w = { u, lines: linesOf(e, u), sig: sigOf(e, u), rec: e.D.u[u.id] || { n: 0, lines: [], parts: {} }, off: count }; count += w.lines.length; return w; });      // off: in the pictures the lines of all parts are numbered in one row, so no number is there twice
+    const work = now.map(u => { const w = { u, re, lines: linesOf(e, u), sig: sigOf(e, u), rec: e.D.u[u.id] || { n: 0, lines: [], parts: {} }, off: count }; count += w.lines.length; return w; });      // off: in the pictures the lines of all parts are numbered in one row, so no number is there twice
     const ctl = new AbortController(), again = byHand && work.every(w => !changed(e, w.u)), valid = w => w.u.ctl === ctl;      // not valid any more: "Check now" has replaced a silent look
     const found = [], parts = work.flatMap(w => w.u.parts);      // found: questions between the work
     let stopped = false;
@@ -703,16 +732,17 @@
       const at = new Map(w.lines.map(g => [g.key, g.n]));
       w.at = at;
       w.moved = new Map(w.rec.lines.map(l => [l.n, at.get(l.k)]));
-      w.old = new Map(again ? [] : w.rec.lines.map(l => [l.k, l]));
+      w.old = new Map(again ? [] : w.rec.lines.filter(l => !rejected(l)).map(l => [l.k, l]));
+      w.said = new Map(w.rec.lines.filter(l => l.no).map(l => [l.k, l]));
       clearTimeout(w.u.timer);
-      Object.assign(w.u, { busy: true, byHand, pending: false, error: "", held: "", live: null, ctl, started: Date.now(), timer: 0, times: w.u.times + 1 });
+      Object.assign(w.u, { busy: true, byHand: byHand || !!re, re: re ? re.n : 0, pending: false, error: "", held: "", live: null, ctl, started: Date.now(), timer: 0, times: w.u.times + 1 });
     }
     state();
     try {
-      const shots = await pictures(e, work);
+      const shots = await pictures(e, work, re), anew = (l, g) => l.ok === 0 || l.ok === -2 || onOption(g);      // without the old reading, because one wrong reading would come back in every check
       const text = await ai.ask(Coach.check(e.c, q, {
-        units: work.map(w => ({ parts: w.u.parts, from: w.off + 1, lines: w.lines.length, fresh: w.lines.filter(g => !w.old.has(g.key)).map(g => g.n + w.off), old: w.lines.filter(g => w.old.has(g.key)).map(g => { const o = w.old.get(g.key); return { n: g.n + w.off, part: o.p, ok: o.ok, text: o.text }; }), where: places(w) })),
-        shots: shots.map(s => s.text), byHand,
+        units: work.map(w => ({ parts: w.u.parts, from: w.off + 1, lines: w.lines.length, fresh: w.lines.filter(g => !w.old.has(g.key)).map(g => g.n + w.off), old: w.lines.filter(g => w.old.has(g.key)).map(g => { const o = w.old.get(g.key); return { n: g.n + w.off, part: o.p, ok: o.ok, text: o.text, anew: anew(o, g) }; }), said: w.lines.filter(g => w.said.has(g.key)).map(g => ({ n: g.n + w.off, ...remarks(w.said.get(g.key)) })), where: places(w) })),
+        shots: shots.map(s => s.text), byHand, re: re && { n: re.n, part: re.p, close: shots.some(s => s.close) },
         before: again ? [] : work.flatMap(w => w.u.parts.filter(p => spoken(w.rec.parts[p.id]) && w.rec.parts[p.id].say).map(p => ({ id: p.id, say: Coach.renumber(w.rec.parts[p.id].say, new Map([...w.moved].map(([n, m]) => [n, m && m + w.off]))) })))
       }), {
         images: shots.map(s => s.blob), signal: ctl.signal, fresh: again,
@@ -721,16 +751,16 @@
       if (ctl.signal.aborted) throw { code: "cancelled" };
       const r = Coach.parse(text, parts);
       for (const w of work) if (valid(w)) {
-        const u = w.u, t = Date.now(), j = judge(w, r, byHand), said = {};
+        const u = w.u, t = Math.max(Date.now(), (w.rec.t || 0) + 1), j = judge(w, r, byHand), said = {};      // newer than the last one, also if the clock of this device is behind
         for (const p of u.parts) if (r.parts[p.id]) said[p.id] = { ...r.parts[p.id], say: onPaper(w, r.parts[p.id].say), hint: onPaper(w, r.parts[p.id].hint) };
         if (!Object.keys(said).length) { u.error = "unreadable"; u.held = w.sig; continue; }
         for (const p of u.parts) { const x = j.parts[p.id]; if (x && x.s === "done" && x.p === p.points && !x.won) x.won = t; }      // when the part was right for the first time
-        e.D.u[u.id] = { t, n: w.rec.n + 1, sig: w.sig, parts: j.parts, lines: j.lines };
+        e.D.u[u.id] = { t, n: w.rec.n + 1, sig: w.sig, parts: j.parts, lines: j.lines, ...(re ? { re: { k: re.k, p: re.p } } : {}) };
         const seen = j.lines.filter(l => !w.old.has(l.k) && j.told.includes(l.p)), all = byHand || j.told.length;
-        u.focus = j.told.length ? (seen.length ? seen.at(-1).p : j.told[0]) : "";
+        u.focus = re ? re.p : j.told.length ? (seen.length ? seen.at(-1).p : j.told[0]) : "";
         const asks = j.lines.filter(l => l.ok === 2 && !asksOf(e, q).some(x => x.k && x.k.split(" ").includes(l.k)));
         if (asks.length) found.push({ u, lines: w.lines.filter(g => asks.some(l => l.k === g.key)) });
-        log(e, u, { t, by: byHand ? "hand" : "pause", told: j.told, parts: said, lines: j.lines.filter(l => all || !w.old.has(l.k)).map(l => [l.n, l.p, l.ok, l.text]) });
+        log(e, u, { t, by: re ? "again" : byHand ? "hand" : "pause", told: j.told, parts: said, lines: j.lines.filter(l => all || !w.old.has(l.k)).map(l => [l.n, l.p, l.ok, l.text]) });
       }
       works(e);
       e.dirty = true;
@@ -741,7 +771,7 @@
       for (const w of work) if (valid(w)) { w.u.error = code === "cancelled" ? "" : code; if (E === e) w.u.held = w.sig; }
     }
     running--;
-    for (const w of work) if (valid(w)) { Object.assign(w.u, { live: null, busy: false, ctl: null }); refresh(e, w.u); }
+    for (const w of work) if (valid(w)) { Object.assign(w.u, { live: null, busy: false, re: 0, ctl: null }); refresh(e, w.u); }
     intro();
     if (E !== e) return;
     for (const u of e.units) if (!u.busy && !u.timer && !u.pending) {
@@ -765,25 +795,27 @@
 
   // What the student gets to see of an answer. After "Check now": everything. After a pause: a part that is complete or at least about half done,
   // a mistake that the AI wants to stop right away, or the reply to a corrected line. Everything else is only remembered (h: hidden).
+  // After "You read it wrong": this part always, the other parts as after a pause. If the AI gives a rejected reading once more, the line is unclear, and feedback that rests on it is not shown.
   function judge(w, r, byHand) {
-    const { u, rec } = w, one = u.parts.length === 1, told = [], parts = {}, read = new Map(r.lines.filter(l => l.n > w.off && l.n <= w.off + w.lines.length).map(l => [l.n - w.off, { ...l, p: one ? u.parts[0].id : l.p }]));
+    const { u, rec, re } = w, one = u.parts.length === 1, told = [], parts = {}, read = new Map(r.lines.filter(l => l.n > w.off && l.n <= w.off + w.lines.length).map(l => [l.n - w.off, { ...l, p: one ? u.parts[0].id : l.p }]));
     for (const p of u.parts) {
       const x = r.parts[p.id], o = rec.parts[p.id], old = o && { ...o, say: Coach.renumber(o.say, w.moved), hint: Coach.renumber(o.hint, w.moved) }, here = l => one || l.p === p.id;
       if (!x) { if (old) parts[p.id] = old; continue; }
       const sum = clamp(Math.round(x.p * 2) / 2 || 0, 0, p.points), wrong = [...read.values()].some(l => l.ok === 0 && here(l));
-      const fixed = rec.lines.some(l => l.ok === 0 && !l.h && here(l) && !w.at.has(l.k));                 // a line that was called wrong has changed
+      const fixed = rec.lines.some(l => l.ok === 0 && !l.h && here(l) && (!w.at.has(l.k) || (read.get(w.at.get(l.k)) || l).ok === 1));      // a line that was called wrong has changed, or the AI sees now that it is right
       const there = w.lines.some(g => { const l = read.get(g.n) || w.old.get(g.key); return l && here(l); });      // "empty" cannot be right while lines of this part are on the paper
+      const stale = w.lines.some(g => { const l = read.get(g.n), s = w.said.get(g.key); return l && s && here(l) && rejected(s, l.text) && (l.ok === 0 || (l.ok !== -2 && x.say.includes(`[[${g.n + w.off}]]`))); });
       if (x.s === "empty") parts[p.id] = old && there ? old : { s: "empty", p: 0, say: "", hint: onPaper(w, x.hint) };
-      else if (byHand || x.s === "done" || (x.show && (wrong || fixed || sum >= 0.4 * p.points))) {
-        parts[p.id] = { s: x.s, p: sum, say: onPaper(w, x.say), hint: onPaper(w, x.hint), ...(o && o.won ? { won: o.won } : {}) };
+      else if (byHand || (re && re.p === p.id) || x.s === "done" || (x.show && (wrong || fixed || sum >= 0.4 * p.points))) {
+        parts[p.id] = { ...(stale ? { s: "wait", p: 0, say: "", hint: "" } : { s: x.s, p: sum, say: onPaper(w, x.say), hint: onPaper(w, x.hint) }), ...(o && o.won ? { won: o.won } : {}) };
         told.push(p.id);
       } else parts[p.id] = spoken(old) && !fixed ? old : { s: "wait", p: 0, say: "", hint: "" };          // earlier feedback stays as long as it is still true
     }
     const open = l => byHand || told.includes(l.p);
     const lines = w.lines.map(g => {
-      const l = read.get(g.n), o = w.old.get(g.key), at = placeOf(g);
-      if (l && (open(l) || !o || o.h)) return { k: g.key, n: g.n, p: l.p, ok: l.ok, text: l.text, at, ...(open(l) || l.ok === 2 ? {} : { h: 1 }) };
-      if (!o) return null;
+      const l = read.get(g.n), o = w.old.get(g.key), s = w.said.get(g.key), at = placeOf(g), seen = s || (o && !o.h);
+      if (l && (open(l) || !o || o.h || (o.ok === 0 && l.ok === 1))) return { k: g.key, n: g.n, p: l.p, ok: s && rejected(s, l.text) ? -2 : l.ok, text: l.text, at, ...remarks(s), ...(open(l) || l.ok === 2 || seen ? {} : { h: 1 }) };
+      if (!o) return s ? { ...s, n: g.n, at } : null;   // the line that was read wrong, and the answer does not say anything about it
       const { h, ...rest } = o;
       return { ...rest, n: g.n, at, ...(h && !open(o) ? { h: 1 } : {}) };
     }).filter(Boolean);
@@ -822,8 +854,9 @@
     return units.slice(0, n);
   }
   const range = list => list.length > 1 ? `lines ${Math.min(...list)} to ${Math.max(...list)}` : `line ${list[0]}`;
-  async function pictures(e, work) {
-    const zones = new Set(work.flatMap(w => w.u.zones)), q = work[0].u.q, max = most(), stem = e.zones.find(z => z.id === "q" + q.n), extra = [];
+  async function pictures(e, work, re) {
+    const alone = re && most() > 1 && work[0].lines.find(g => g.key === re.k);             // the line that was read wrong gets a picture of its own
+    const zones = new Set(work.flatMap(w => w.u.zones)), q = work[0].u.q, max = most() - (alone ? 1 : 0), stem = e.zones.find(z => z.id === "q" + q.n), extra = [];
     const seen = [...new Set([stem, ...work.flatMap(w => w.u.zones.filter(z => z.part))])].filter(Boolean), notes = stem && !zones.has(stem) ? inkOn(e, stem) : [];      // notes on a figure above the parts, if these parts are checked one by one
     const figures = seen.flatMap(z => regions(z, z === stem ? notes : []).map(box => ({ list: listOf(z), box, ink: z === stem ? notes : [] })));
     if (figures.length) extra.push({ text: `the printed figures of the question${notes.length ? ", with the notes of the student on them" : ", without the work of the student"}`, make: () => board(figures) });
@@ -840,7 +873,21 @@
         for (const r of t.rows) bar(c, k, r.x0 - box[0], r.g.box[1] + r.g.z.y - box[1], r.g.box[3] + r.g.z.y - box[1], r.n);
       }) };
     }).concat(extra).slice(0, max);
-    return Promise.all(out.map(async s => ({ text: s.text, blob: await s.make() })));
+    if (alone) out.push(closeUp(e, work[0].u, alone));
+    return Promise.all(out.map(async s => ({ text: s.text, close: !!s.close, blob: await s.make() })));
+  }
+  function closeUp(e, u, g) {                           // one line alone and large. The writing around it is pale, and a mark on printed options comes with everything that is printed beside it
+    const on = g.box[1] < g.z.cut - 6, [x0, y0, x1, y1] = g.box, side = Math.max(14, (130 - x1 + x0) / 2), high = Math.max(on ? 24 : 12, (44 - y1 + y0) / 2), [left, right] = onOption(g) ? sides([g.z]) : [x0, x1], mine = new Set(g.strokes.map(k => k.id));
+    const box = [Math.min(left, x0 - side), y0 + g.z.y - high, Math.max(right, x1 + side), y1 + g.z.y + high];
+    return { close: true, text: `line ${g.n} alone, enlarged and without its red number. Writing that belongs to other lines is pale`, make: () => photo(box, u.zones, (c, k) => {
+      for (const own of [false, true]) for (const s of e.sheets) if (s.zone.q === u.q) for (const t of s.strokes) {
+        const d = shift(s);
+        if (mine.has(t.id) !== own || t.c === "q" || t.box[3] + d < box[1] || t.box[1] + d > box[3]) continue;
+        c.globalAlpha = own ? 1 : 0.22;
+        Ink.draw(c, t, k, box[0], box[1] - d);
+      }
+      c.globalAlpha = 1;
+    }, { most: 6 }) };
   }
   const inkOn = (e, z) => z.page.strokes.filter(k => k.c !== "q");
   function regions(z, notes = []) {                     // the places of the figures in a printed text, wider if there is ink beside them; options with figures belong together
@@ -859,16 +906,16 @@
   }
   const sides = zones => zones.some(z => z.el.querySelector(".edge")) ? [0, W] : [48, 548];      // from where to where the print goes
 
-  const canvasOf = (w, h, size) => { const k = size || Math.min(2.7, Math.sqrt(1.15e6 / (w * h)), 1560 / Math.max(w, h)), c = make("canvas", { width: Math.round(w * k), height: Math.round(h * k) }), x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); return [c, x, k]; };
+  const canvasOf = (w, h, size, most = 2.7) => { const k = size || Math.min(most, Math.sqrt(1.15e6 / (w * h)), 1560 / Math.max(w, h)), c = make("canvas", { width: Math.round(w * k), height: Math.round(h * k) }), x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); return [c, x, k]; };
   function finish(paint, type = "image/png") {          // some browsers do not give back a picture with certain figures in it: then without them
     const take = plain => new Promise((ok, no) => { try { const c = paint(plain); c.toBlob(b => { if (!b) return no({ code: "image_rejected" }); Object.assign(b, { w: c.width, h: c.height }); ok(b); }, type, 0.85); } catch (x) { no(x); } });
     return take(false).catch(() => take(true));
   }
   const without = (list, plain) => plain ? list.filter(x => x.t !== "img") : list;
-  function photo([x0, y0, x1, y1], zones, front, { dark = DARK, list = listOf, size, type } = {}) {      // a piece of the paper: the print of these zones is pale, and front draws the ink
+  function photo([x0, y0, x1, y1], zones, front, { dark = DARK, list = listOf, size, type, most } = {}) {      // a piece of the paper: the print of these zones is pale, and front draws the ink; most: so many pixels for one point, if the picture does not get too large
     const prints = zones.filter(z => z.y < y1 && z.y + z.cut > y0).map(z => [z, list(z)]), spaces = zones.filter(z => z.part && z.h && Type.STEP[z.part.paper] && z.y + z.cut < y1 && z.y + z.cut + z.h > y0).map(z => ({ paper: z.part.paper, from: z.y + z.cut, to: z.y + z.cut + z.h }));
     return finish(plain => {
-      const [c, x, k] = canvasOf(x1 - x0, y1 - y0, size);
+      const [c, x, k] = canvasOf(x1 - x0, y1 - y0, size, most);
       for (const s of spaces) { const a = Math.max(s.from, y0), b = Math.min(s.to, y1); x.save(); x.translate(0, (s.from - y0) * k); Type.pattern(x, s.paper, k, x0, a - s.from, x1, b - s.from, 0, 0.8); x.restore(); }
       for (const [z, list] of prints) { x.save(); x.beginPath(); x.rect(0, (z.y - y0) * k, c.width, z.cut * k); x.clip(); Type.play(x, without(list, plain), k, x0, y0 - z.y, dark); x.restore(); }
       front(x, k);
@@ -966,7 +1013,7 @@
         if (spoken(x)) { got += x.p; seen = true; }
         if (!spoken(x) && !open.length) continue;
         rows.push(`**${p.id === q.n ? "Your answer" : p.id}:** ${verdict(u, p, rec)[1]}${spoken(x) ? `, ${x.p} of ${p.points} points` : ""}${changed(e, u) && spoken(x) ? " (you have written more since this check)" : ""}. ${plain(x && spoken(x) ? x.say : "")}${open.length ? ` *Opened: ${open.join(" and ")}.*` : ""}`);
-        if (read.length) rows.push(`How the AI has read it:\n\n${read.map(l => `- ${l.n}: ${plain(l.text)}${l.ok === 0 ? " (wrong)" : l.ok === -2 ? " (not readable with certainty)" : ""}`).join("\n")}`);
+        if (read.length) rows.push(`How the AI has read it:\n\n${read.map(l => `- ${l.n}: ${rejected(l) ? (l.is ? `${plain(l.is)} (your words)` : "(read wrong)") : plain(l.text) + (l.ok === 0 ? " (wrong)" : l.ok === -2 ? " (not readable with certainty)" : "")}`).join("\n")}`);
       }
       for (const x of asksOf(e, q)) rows.push(`**You asked${x.u && x.u !== q.n ? ` at ${x.u}` : ""}:** ${plain(x.q) || "(not readable)"}\n\n${plain(x.a).split("\n").join("\n\n")}`);
       sum += got;
@@ -1034,7 +1081,7 @@
 
   // ---------- "give me a hint" without a check ----------
   async function askHint(e, u, p) {
-    const rec = e.D.u[u.id], own = rec ? rec.lines.filter(l => u.parts.length === 1 || !l.p || l.p === p.id).map(l => l.text).join("\n") : "";
+    const rec = e.D.u[u.id], own = rec ? rec.lines.filter(l => u.parts.length === 1 || !l.p || l.p === p.id).map(l => rejected(l) ? l.is || "" : l.text).filter(Boolean).join("\n") : "";
     const text = await ai.ask(Coach.hint(e.c, u.q, p, own), {});
     works(e);
     intro();
@@ -1067,27 +1114,29 @@
     return out;
   }
 
-  async function question(e, A, sure, found) {          // sure: the student says that the question is finished; found: { u, lines } of a question in normal ink
+  async function question(e, A, sure, found, redo) {    // sure: the student says that the question is finished; found: { u, lines } of a question in normal ink; redo: it was read wrong (see reread)
     const a = A.ask, q = A.q;
     clearTimeout(a.timer);
     a.timer = 0;
     if (a.ctl) { if (found) a.later = found; return; }
-    const mine = fresh(e, A), own = found ? found.lines.flatMap(g => g.strokes) : mine.map(x => x[1]);
+    const mine = redo ? redo.ink : fresh(e, A), own = found ? found.lines.flatMap(g => g.strokes) : mine.map(x => x[1]);
+    let again = null;
     if (own.length && ((!e.ready && !e.slow) || aiState === "wait" || (!allowed() && !sure))) return state();      // it goes out later: the saved work is not here yet, or you have not turned on the AI
     if (!own.length || !ai || aiState === "no") { a.mine = false; return state(); }
     const times = own.map(when), ctl = a.ctl = new AbortController(), most = list => { const n = new Map(); for (const x of list) n.set(x, (n.get(x) || 0) + 1); return [...n].sort((x, y) => y[1] - x[1])[0][0]; };
     const u = found ? found.u : most(mine.map(x => home(x[0]))), z = most(found ? found.lines.map(g => g.z) : mine.filter(x => home(x[0]) === u).map(x => x[0].zone));      // the part, and the zone, where most of it stands
-    Object.assign(a, { u, live: null, wait: false, error: "", since: Date.now() });
+    Object.assign(a, { u, redo, live: null, wait: false, error: "", since: Date.now() });
     if (P.folded && narrow.matches) { P.folded = false; small(); }
     if (q.n === now) $("notes").scrollTop = 0;
     asking();
+    if (redo) asked();
     state();
     try {
       const shots = await views(e, A, u, new Set(own.map(k => k.id))), place = u.id === q.n ? "question " + q.n : "part " + u.id;
-      const read = x => { const at = new Map(linesOf(e, x).map(g => [g.key, g.n])), r = e.D.u[x.id]; return (r ? r.lines : []).filter(l => at.has(l.k) && l.ok !== 2).map(l => ({ n: at.get(l.k), ok: l.ok, text: l.text })); };
+      const read = x => { const at = new Map(linesOf(e, x).map(g => [g.key, g.n])), r = e.D.u[x.id]; return (r ? r.lines : []).filter(l => at.has(l.k) && l.ok !== 2).map(l => ({ n: at.get(l.k), ok: l.ok, text: l.text, no: rejected(l), is: l.is })); };
       const text = await ai.ask(Coach.question(e.c, q, {
         place, shots: shots.map(s => s.text), under: z.part && u.zones.length > 1 ? z.name : "", seen: q.parts.filter(p => (e.D.shown[p.id] || {}).sol).map(p => p.id), here: read(u),
-        rest: A.units.filter(x => x !== u).map(x => ({ id: x.id, lines: read(x) })).filter(x => x.lines.length), old: asksOf(e, q).slice(-4), sure: sure || !!found,
+        rest: A.units.filter(x => x !== u).map(x => ({ id: x.id, lines: read(x) })).filter(x => x.lines.length), old: asksOf(e, q).filter(x => !redo || x.t !== redo.x.t).slice(-4), sure: sure || !!found, redo,
         told: A.units.flatMap(v => v.parts.map(p => ({ id: p.id, x: (e.D.u[v.id] || { parts: {} }).parts[p.id] }))).filter(y => spoken(y.x) && y.x.say).map(y => ({ id: y.id, say: y.x.say }))
       }), {
         images: shots.map(s => s.blob), signal: ctl.signal, fresh: true,
@@ -1099,10 +1148,11 @@
       if (r.wait) Object.assign(a, sure || found ? { error: "unclear", mine: false } : { wait: true, mine: false });
       else if (!r.a) throw { code: "unreadable" };
       else {
-        const t = Date.now(), at = {};
+        const t = Math.max(Date.now(), ...asksOf(e, q).map(x => x.t + 1)), at = {};      // after all others, also if the clock of this device is behind
         for (const m of r.a.matchAll(/\[\[(\d+)\]\]/g)) { const g = linesOf(e, u).find(g => g.n === +m[1]); if (g) at[g.n] = g.key; }      // the link leads to this line, also if its number changes later
-        const x = { t, u: u.id, from: Math.min(...times), ...(found ? { k: found.lines.map(g => g.key).join(" ") } : { to: Math.max(...times) }), q: r.q, a: r.a, at };
-        e.D.asks[q.n] = asksOf(e, q).concat(x).slice(-KEEP);
+        const x = { t, u: u.id, from: Math.min(...times), ...(found ? { k: found.lines.map(g => g.key).join(" ") } : { to: Math.max(...times) }), q: r.q, a: r.a, at, ...(redo ? { no: redo.no, ...(redo.is ? { is: redo.is } : {}), of: [...(redo.x.of || []), redo.x.t] } : {}) };      // of: the answers whose place it takes
+        e.D.asks[q.n] = asksOf(e, q).filter(y => !redo || y.t !== redo.x.t).concat(x).slice(-KEEP);
+        again = r.again && linesOf(e, u).find(g => g.n === r.again);
         shortenAsks(e.D);
         unfolded.clear();                               // only the newest answer is open
         e.dirty = true;
@@ -1115,9 +1165,11 @@
       const code = failed(x);
       if (code !== "cancelled") Object.assign(a, { error: code, mine: false });
     }
-    Object.assign(a, { ctl: null, live: null });
+    Object.assign(a, { ctl: null, live: null, redo: null });
     intro();
     if (E !== e) return;
+    const l = again && e.D.u[u.id] && e.D.u[u.id].lines.find(l => l.k === again.key);
+    if (l) misread(e, u, u.parts.find(p => p.id === l.p) || u.parts[0], l.k, asksOf(e, q).at(-1).q);      // the question was about a line that the last check has read wrong
     marks(e, u);
     asking();
     asked();
@@ -1125,6 +1177,15 @@
     const next = a.later;
     a.later = null;
     if (next) question(e, A, true, next); else resume();                    // there can be new violet strokes
+  }
+
+  function reread(e, q, x, is) {                        // "You read it wrong" at a question by hand: the same strokes go out again, and the new answer takes the place of the old one
+    const A = paperOf(e, q.n), u = e.units.find(u => u.id === x.u) || A.units[0], lines = x.k ? linesOf(e, u).filter(g => x.k.split(" ").includes(g.key)) : [];
+    const ink = x.k ? [] : e.sheets.flatMap(s => s.zone.q === q ? s.strokes.filter(k => k.c === "q" && when(k) >= x.from && when(k) <= x.to).map(k => [s, k]) : []);
+    if (!lines.length && !ink.length) return toast("This question is not on the page any more.");
+    if (A.ask.ctl) return toast("Another question is on its way. Try again in a moment.");
+    log(e, u, { t: Date.now(), by: "wrong", q: x.q, ...(is ? { is } : {}) });
+    question(e, A, true, lines.length ? { u, lines } : undefined, { x, ink, is, no: [...(x.no || []), x.q].slice(-4) });
   }
 
   // ---------- the pictures for a question: the paper around it, as the student sees it ----------
@@ -1161,12 +1222,18 @@
     const fill = () => {
       if (body.childElementCount) return;
       for (const part of x.a.split("\n")) Type.rich(body.appendChild(make("p")), part, { link: u ? link(e, u, x.at || {}) : n => String(n) });
-      if (!live) body.append(make("div", { className: "acts" }, make("button", { textContent: "Ask more", onclick: () => pick("ask") }), make("button", { textContent: "Show on the page", onclick: () => showAsk(e, u, x) })));
+      if (live) return;
+      const wrong = make("button", { textContent: "You read it wrong", onclick: () => { if (!x.no) reread(e, q, x); else if (body.lastChild.matches(".box")) body.lastChild.remove(); else body.append(words("What does your question say?", is => reread(e, q, x, is))); } });      // the second time it asks for the words
+      body.append(make("div", { className: "acts" }, make("button", { textContent: "Ask more", onclick: () => pick("ask") }), make("button", { textContent: "Show on page", onclick: () => showAsk(e, u, x) }), aiState === "on" ? wrong : null));
     };
     el.open = live || (unfolded.has(x.t) ? unfolded.get(x.t) : x === asksOf(e, q).at(-1) && Date.now() - x.t < 120000);
     if (el.open) fill();
     if (!live) el.ontoggle = () => { if (el.open) { fill(); tame(body); } };
     return el;
+  }
+  function words(label, go) {                           // a field for what the student has written by hand; it can stay empty
+    const i = make("input", { type: "text", maxLength: 200, autocomplete: "off", enterKeyHint: "send", onkeydown: ev => { if (ev.key === "Enter" && !ev.isComposing) send(); } }), send = () => go(i.value.replace(/\s+/g, " ").trim());
+    return make("div", { className: "box words" }, make("label", {}, label, i), make("button", { textContent: "Read it again", onclick: send }), make("p", { textContent: "Or write it again on the page." }));
   }
   function asking() {                                   // the question that is on its way, or how it works
     if (!E) return;
@@ -1177,7 +1244,7 @@
   }
   function asked() {                                    // the answered questions, the newest first
     if (!E) return;
-    const q = paperOf(E, now).q, cards = asksOf(E, q).map(x => card(E, q, x)).reverse(), older = cards.splice(2);
+    const { q, ask: { redo } } = paperOf(E, now), cards = asksOf(E, q).filter(x => !redo || x.t !== redo.x.t).map(x => card(E, q, x)).reverse(), older = cards.splice(2);
     $("asked").replaceChildren(...cards, ...(older.length ? [make("details", { className: "older" }, make("summary", { textContent: older.length > 1 ? `${older.length} earlier questions` : "1 earlier question" }), ...older)] : []));
     tame($("asked"));
   }
@@ -1223,11 +1290,10 @@
     v.el = make("article", { className: "part", id: "part-" + p.id.replace(".", "-") },
       v.head = make("header", {}, make("h3", {}, make("span", { className: "vh", textContent: `${e.x.title}, ${whole ? "question " + p.id + ", " : "part "}` }), whole ? "Your answer" : p.id), " ", v.verdict = make("span", { className: "verdict" }), " ", v.pts = make("span", { className: "pts" })),
       v.say = make("div", { className: "say", hidden: true }),
-      make("div", { className: "acts" }, v.hint = make("button", { textContent: "Hint", onclick: () => hint(e, v) }), v.sol = make("button", { textContent: "Solution", onclick: () => solution(e, v) }), v.ask = make("button", { textContent: "Ask in chat", onclick: () => ask(v) })),
-      v.hintBox = make("div", { className: "box", hidden: true }), v.solBox = make("div", { className: "box sol", hidden: true }));
+      make("div", { className: "acts" }, v.hint = make("button", { textContent: "Hint", onclick: () => hint(e, v) }), v.sol = make("button", { textContent: "Solution", onclick: () => solution(e, v) }), v.ask = make("button", { textContent: "Ask in chat", onclick: () => ask(v) }), v.wrong = make("button", { textContent: "You read it wrong", onclick: () => lineList(e, v) })),
+      v.lineBox = make("div", { className: "box lines", hidden: true }), v.hintBox = make("div", { className: "box", hidden: true }), v.solBox = make("div", { className: "box sol", hidden: true }));
     for (const b of [v.say, v.hintBox, v.solBox]) b.lang = Type.code(e.c.language);
-    v.hint.setAttribute("aria-expanded", false);
-    v.sol.setAttribute("aria-expanded", false);
+    for (const b of [v.hint, v.sol, v.wrong]) b.setAttribute("aria-expanded", false);
     fill(e, v);
     return v.el;
   }
@@ -1237,9 +1303,17 @@
     v.verdict.replaceChildren(...(path ? [icon(path)] : []), text);
     v.pts.textContent = spoken(x) ? `${x.p} of ${p.points}` : p.points === 1 ? "1 point" : `${p.points} points`;
     v.say.replaceChildren();
+    const last = rec && rec.re || {}, one = u.parts.length === 1;      // last: the line that was read again last
     if (spoken(x)) {
       if (x.say) Type.rich(v.say.appendChild(make("p")), x.say, { link: link(e, u) });
-      for (const l of own(u, p, rec).filter(l => l.ok === 0 && l.text).slice(0, 2)) Type.rich(v.say.appendChild(make("p", { className: "read" }, `Line ${l.n} was read as `)).appendChild(make("span")), l.text);      // so that a misreading is easy to notice
+      for (const l of own(u, p, rec).filter(l => l.ok === 0 && l.text && l.k !== last.k).slice(0, 2)) Type.rich(v.say.appendChild(make("p", { className: "read" }, `Line ${l.n} was read as: `)).appendChild(make("span")), l.text);      // so that a misreading is easy to notice
+    }
+    if (rec && !u.busy) for (const g of linesOf(e, u)) {
+      const l = rec.lines.find(l => l.k === g.key);
+      if (!l || l.h || (l.k === last.k ? last.p !== p.id : !rejected(l) || !(one || l.p === p.id))) continue;
+      const row = v.say.appendChild(make("p", { className: "read" }));
+      if (l.ok !== -2) { row.append(`Line ${g.n} is now read as: `); Type.rich(row.appendChild(make("span")), l.text); }
+      else row.append(`Line ${g.n} is still unclear. Write it again, or `, make("button", { className: "ref", textContent: "say what it says", onclick: () => lineList(e, v, l.k) }), ".");
     }
     v.say.hidden = !v.say.childElementCount;
     if (v.el.isConnected) tame(v.say);
@@ -1248,6 +1322,31 @@
     v.tip = h;
     v.hint.hidden = name === "right" || (!h && !["on", "wait"].includes(aiState));
     v.ask.hidden = !talk;
+    wrongs();
+  }
+  function wrongs() {                                   // "You read it wrong" is there as soon as a line on the paper has a reading
+    for (const v of Object.values(view)) {
+      v.wrong.hidden = aiState !== "on" || !readings(E, v.u, v.p).length;
+      if (!v.lineBox.hidden && (v.wrong.hidden || v.lineAt !== E.D.u[v.u.id].t) && !v.lineBox.contains(document.activeElement)) fold(v.wrong, v.lineBox);      // the list is old
+    }
+  }
+  function lineList(e, v, key) {                        // "You read it wrong": the lines of this part as they were read. key: this line, and the field for its words
+    if (!v.lineBox.hidden && !key) return fold(v.wrong, v.lineBox);
+    const { u, p } = v, rec = e.D.u[u.id], field = (g, l) => words(`What does line ${g.n} say?`, says => { fold(v.wrong, v.lineBox); misread(e, u, p, l.k, says); });
+    const all = readings(e, u, p), bad = ([, l]) => l.ok === 0 || l.ok === -2;
+    const rows = (key ? all.filter(([, l]) => l.k === key) : [...all.filter(bad), ...all.filter(x => !bad(x))]).map(([g, l]) => {      // what was called wrong or unclear comes first
+      if (key) return field(g, l);
+      const b = make("button", { className: "line", onclick: () => { if (l.no) return b.replaceWith(field(g, l)); fold(v.wrong, v.lineBox); misread(e, u, p, l.k); } }, make("b", { textContent: g.n })), text = b.appendChild(make("span"));      // the second time it asks for the words
+      if (l.text && !rejected(l)) Type.rich(text, l.text); else text.textContent = "unclear";
+      return b;
+    });
+    if (!rows.length) return toast("This line has changed since the check. Press Check now.");
+    v.lineAt = rec.t;
+    v.lineBox.replaceChildren(...(key ? [] : [make("b", { textContent: rows.length > 1 ? "Tap the line that was read wrong" : "Tap the line, and it is read again" })]), ...rows);
+    v.lineBox.hidden = false;
+    v.wrong.setAttribute("aria-expanded", true);
+    tame(v.lineBox);
+    reveal(v);
   }
   const fold = (b, box) => { b.setAttribute("aria-expanded", false); box.hidden = true; };
   async function hint(e, v) {
@@ -1337,10 +1436,11 @@
     if (!E) return;
     const e = E, A = paperOf(e, now), us = A.units, full = us.filter(u => written(e, u)), hand = us.some(u => u.busy && u.byHand), look = us.some(u => u.busy), bad = us.find(u => u.error), wait = !e.ready && !e.slow, s = $("state");
     clearable();
+    wrongs();
     const a = A.ask, open = !a.ctl && !wait && fresh(e, A).length > 0;      // a question by hand
     let text = "", red = false;
     if (a.ctl) text = a.live ? "Answering your question" : "Reading your question";
-    else if (hand) text = "Checking";
+    else if (hand) { const x = us.find(u => u.busy && u.re); text = x ? `Reading line ${x.re} again` : "Checking"; }
     else if (wait) text = "Opening your saved work";
     else if (aiState === "off") text = full.length ? "Your writing is saved. There is no feedback without an AI, but the solutions are here." : "Write on the page with your pen.";
     else if (aiState === "no") { text = MESSAGE.not_granted; red = true; }
@@ -1647,7 +1747,7 @@
       if (by > 0) { D[f][k] = b; news = true; } else if (a && !ta) { delete D[f][k]; news = true; } else if (by < 0) more = true;
     }
     for (const k of new Set([...Object.keys(D.asks), ...Object.keys(T.asks)])) {
-      const a = D.asks[k] || [], b = T.asks[k] || [], both = [...a, ...b.filter(x => !a.some(y => y.t === x.t))].filter(x => x.t > cleared(x.u || "")).sort((x, y) => x.t - y.t).slice(-KEEP);
+      const a = D.asks[k] || [], b = T.asks[k] || [], old = new Set([...a, ...b].flatMap(x => x.of || [])), both = [...a, ...b.filter(x => !a.some(y => y.t === x.t))].filter(x => x.t > cleared(x.u || "") && !old.has(x.t)).sort((x, y) => x.t - y.t).slice(-KEEP);      // old: read wrong, and answered again
       if (both.length < a.length || both.some(x => !a.includes(x))) news = true;
       if (both.some(x => !b.some(y => y.t === x.t))) more = true;
       D.asks[k] = both;
@@ -1773,7 +1873,7 @@
     e.zones = [];
     for (const q of e.x.questions) {
       for (const p of q.parts) p.name = p.id === q.n ? "question " + q.n : "part " + p.id;
-      const units = (q.separate ? q.parts.map(p => [p.id, [p]]) : [[q.n, q.parts]]).map(([id, parts]) => ({ id, q, parts, zones: [], head: null, timer: 0, pending: false, busy: false, byHand: false, again: false, mine: false, focus: "", started: 0, times: 0, held: "", error: "", live: null, lines: null, sig: "", ctl: null }));
+      const units = (q.separate ? q.parts.map(p => [p.id, [p]]) : [[q.n, q.parts]]).map(([id, parts]) => ({ id, q, parts, zones: [], head: null, timer: 0, pending: false, busy: false, byHand: false, re: 0, again: false, mine: false, focus: "", started: 0, times: 0, held: "", error: "", live: null, lines: null, sig: "", ctl: null }));
       const zone = (id, part, unit) => { const z = { id, q, part, unit, near: units[0], name: part ? part.name : "question " + q.n, min: part ? part.space : 0, cut: 0, h: part ? part.space : 0, y: 0, was: 0, run: -1, seat: 0, list: null, page: null, marks: null, more: null, less: null }; z.el = printOf(e, z); e.zones.push(z); if (unit) unit.zones.push(z); };
       if (q === e.x.questions[0]) zone("top", null, null);
       if (!q.whole) zone("q" + q.n, null, units[0]);

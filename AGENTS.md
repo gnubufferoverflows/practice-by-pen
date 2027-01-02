@@ -146,13 +146,14 @@ Then tell the student in a few lines: how to start the page, which exams there a
 
 - Write with the pen, or with a mouse or a finger. **More space** gives a part more room.
 - Feedback comes by itself after a pause, but only when a good part of the work is done or something is clearly wrong. **Check now** asks for it at once. With `chat`, **Automatic feedback** starts switched off, so say that the student presses **Check now**.
+- The AI can misread handwriting. Then the student presses **You read it wrong** under the feedback and taps the line. It is read and checked again.
 - With the violet pen the student can write a question on the paper, for example "why is this wrong?".
 - Every part has a hint and a solution. **Save as PDF** gives the paper with the writing and the feedback.
 - They can always come back to you and ask about their work, and for another version of an exam with other numbers.
 
 ## 8. Later: read the work and help
 
-`python pen.py read NAME` shows how far the student is, and `python pen.py read NAME EXAM --question 2` shows one question: each line as the AI has read it, the feedback, questions written by hand, and the names of pictures of the pages. Look at these pictures before you call something a mistake, because the AI can misread handwriting.
+`python pen.py read NAME` shows how far the student is, and `python pen.py read NAME EXAM --question 2` shows one question: each line as the AI has read it, the feedback, questions written by hand, and the names of pictures of the pages. Look at these pictures before you call something a mistake, because the AI can misread handwriting. Where the student has pressed **You read it wrong**, the report says which readings they have rejected, and what the line says in their own words.
 
 When you talk about the work:
 

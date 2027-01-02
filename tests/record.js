@@ -1,4 +1,4 @@
-// Records the moving pictures of the README:  node tests/record.js [write|ask|draw]      (needs Python with Pillow)
+// Records the moving pictures of the README:  node tests/record.js [write|wrong|ask|draw]      (needs Python with Pillow)
 // This is the real page with a scripted pen. The replies of the AI are prepared here, so every recording looks the same.
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), { spawnSync } = require("child_process"), { server, page, sleep, writer, Ink } = require("./lib/bench.js"), { course, SAMPLER } = require("./lib/course.js"), python = require("./lib/python.js")();
@@ -70,6 +70,31 @@ const SCENES = {
     d.say("Done. Every part also has a hint and a full solution");
     await d.frame(3800);
   })(d.p),
+  // chemistry: the AI overlooks a decimal point, and reads the line again
+  wrong: d => (async p => {
+    await p.ev(reply([
+      "LINE 1 | 6.2 | right | $22 : 44 = 0.5$ mol\nLINE 2 | 6.2 | wrong | $3 \\cdot 0.5 = 15$ mol\nLINE 3 | 6.2 | open | $1.5 \\cdot 44 = 66$ g\nPART 6.1 | empty | 0 #\nSAY -\nHINT -\nPART 6.2 | working | 1 #\nSAY Line [[2]]: this product is ten times too large. Half a mole, taken three times, is less than 2 mol.\nHINT -",
+      "LINE 2 | 6.2 | right | $3 \\cdot 0.5 = 1.5$ mol\nLINE 3 | 6.2 | right | $1.5 \\cdot 44 = 66$ g\nPART 6.1 | empty | 0 #\nSAY -\nHINT -\nPART 6.2 | done | 3 #\nSAY Right. Each mole of propane gives three moles of $\\ce{CO2}$, and 44 g/mol turns them into grams.\nHINT -"]));
+    const button = `#parts .part:nth-child(2) .acts button:nth-child(4)`, tap = async sel => { const [x, y, w, h] = await d.box(sel); await d.pen(x + w * 0.9, y + h * 0.8); await d.frame(800); await p.clickOn(sel); await d.pen(-99, -99); await sleep(250); };
+    d.say("Sometimes an AI misreads your handwriting");
+    await p.look("s-6.2", 60); await d.frame(900);
+    await d.write("s-6.2-1", "22 : 44 = 0.5 mol", 74, 8, 13, 5);
+    await d.write("s-6.2-1", "3 * 0.5 = 1.5 mol", 74, 34, 13, 5);
+    await d.write("s-6.2-1", "1.5 * 44 = 66 g", 74, 60, 13, 5);
+    await d.wait(card("6.2", "Line 2"));
+    d.say("The AI has overlooked the decimal point in line 2");
+    await d.frame(3800);
+    d.say("Press \u201cYou read it wrong\u201d ...");
+    await tap(button); await d.frame(900);
+    d.say("... and tap the line");
+    await p.ev("H.think=9000");
+    await tap(".lines:not([hidden]) .line");
+    d.say("The AI looks at this line again, enlarged");
+    await d.frame(1100);
+    await d.wait(card("6.2", "Right."));
+    d.say("It tells you what it reads now, and checks your work again");
+    await d.frame(4800);
+  })(d.p),
   // Spanish: a question by hand
   ask: d => (async p => {
     await p.ev(`H.reply="ASKED why not viví?\\nANSWER Living in Lima is the background here: it went on for years, and the sentence gives no end. For that Spanish takes the *imperfecto*: **vivía**. *Viví* would tell the whole time as one finished event, for example *viví dos años en Lima*."`);
@@ -106,5 +131,5 @@ const SCENES = {
     for (let i = 0; i < 2; i++) { await p.clickOn('[aria-label="More space for part 2.2"]'); await sleep(350); await d.frame(1100); }
   })(d.p)
 };
-const want = process.argv[2], HASH = { write: "#sampler/1", ask: "#sampler/3", draw: "#sampler/2" };
+const want = process.argv[2], HASH = { write: "#sampler/1", wrong: "#sampler/6", ask: "#sampler/3", draw: "#sampler/2" };
 Promise.all(Object.keys(SCENES).filter(n => !want || n === want).map(n => record(n, SCENES[n], { hash: HASH[n] }))).then(() => process.exit(0), e => { console.log("BROKEN", e.stack); process.exit(1); });

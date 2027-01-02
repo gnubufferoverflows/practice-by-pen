@@ -10,6 +10,7 @@ from .server import fetch
 
 STATE = {"empty": "not started", "working": "unfinished", "done": "complete", "wait": "started, no feedback shown yet"}
 JUDGED = {1: "right", 0: "WRONG", -1: "open", -2: "unclear", 2: "question"}
+WHY = {"hand": "asked for", "again": "after READ WRONG"}
 
 
 def load(path):
@@ -32,6 +33,11 @@ def clock(ms):
 
 def plain(s):
     return re.sub(r"\s*\n\s*", " / ", re.sub(r"\[\[(\d+)\]\]", r"\1", str(s or "")).strip())
+
+
+def said(x):
+    """What the student has said about the way in which a line or a question by hand was read"""
+    return " | the student: this does not say " + " and not ".join(plain(t) or "(nothing)" for t in x["no"]) + (f", but: {plain(x['is'])}" if x.get("is") else "") if x.get("no") else ""
 
 
 def ink(folder, exam):
@@ -114,17 +120,25 @@ def report(course, exam, only=None, history=False):
                     continue
                 out.append(f"  {p['id'] if p['label'] else 'Answer'}: {STATE.get(y.get('s'), 'written, not checked yet')}" + (f", {num(y['p'])} of {num(p['points'])} points" if shown(y) else "") + (f", has opened {' and '.join(opened)}" if opened else ""))
                 for l in own:
-                    out.append(f"      line {l['n']}, {JUDGED.get(l['ok'], '?')}, read as: {plain(l['text'])}")
+                    out.append(f"      line {l['n']}, {JUDGED.get(l['ok'], '?')}, read as: {plain(l['text'])}{said(l)}")
                 if shown(y) and y.get("say"):
                     out.append(f"      feedback: {plain(y['say'])}")
         for a in d["asks"].get(n, []):
-            out += [f"  Asked by hand ({clock(a.get('t'))}): {plain(a.get('q')) or '(not readable)'}", f"      answer: {plain(a.get('a'))}"]
+            out += [f"  Asked by hand ({clock(a.get('t'))}): {plain(a.get('q')) or '(not readable)'}{said(a)}", f"      answer: {plain(a.get('a'))}"]
         if history:
             for uid, _ in units:
                 for c in (load(course.work / exam / "log" / (uid + ".json")) or {}).get("c", []):
-                    if c.get("by") == "ask":
+                    by = c.get("by")
+                    if by == "ask":
                         continue
-                    out.append(f"  Check {clock(c['t'])} ({'asked for' if c.get('by') == 'hand' else 'after a pause'}): " + "; ".join(f"{k} {STATE.get(v['s'], v['s'])} {num(v['p'])}{'' if k in c.get('told', []) else ' (not shown)'}" for k, v in c.get("parts", {}).items() if v["s"] != "empty"))
+                    if by in ("clear", "back"):
+                        out.append(f"  {'Cleared' if by == 'clear' else 'Brought back'} {clock(c['t'])}")
+                        continue
+                    if by == "wrong":
+                        what = f"line {c['n']} as: {plain(c.get('text')) or '(nothing)'}" if "n" in c else f"a question by hand as: {plain(c.get('q')) or '(nothing)'}"
+                        out.append(f"  READ WRONG {clock(c['t'])}, {what}" + (f" | the student: {plain(c['is'])}" if c.get("is") else ""))
+                        continue
+                    out.append(f"  Check {clock(c['t'])} ({WHY.get(by, 'after a pause')}): " + "; ".join(f"{k} {STATE.get(v['s'], v['s'])} {num(v['p'])}{'' if k in c.get('told', []) else ' (not shown)'}" for k, v in c.get("parts", {}).items() if v["s"] != "empty"))
     if len(out) < 5:
         out.append("Nothing has been written" + (f" for question {only}" if only else "") + " yet.")
     return "\n".join(out)

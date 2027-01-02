@@ -15,17 +15,18 @@ const Coach = (() => {
   const LINK = "Name a line of the student with its number in double brackets, for example: line [[3]]. The page makes a link of it.";
 
   // ---------------------------------------------------------------- a check of the work
-  // units: [{ parts, from: the number of the first line, lines: how many, fresh: [numbers], old: [{ n, part, ok, text }], where: [sentences] }]; shots: [what a picture shows]; before: [{ id, say }], feedback that the student has seen
-  function check(c, q, { units, shots, before = [], byHand }) {
-    const parts = units.flatMap(u => u.parts), ids = parts.map(p => p.id).join(", "), kinds = new Set(parts.map(p => p.kind));
+  // units: [{ parts, from: the number of the first line, lines: how many, fresh: [numbers], old: [{ n, part, ok, text, anew: read it again without the old reading }], said: [{ n, no: [readings that the student has rejected], is: the student about it }], where: [sentences] }]
+  // shots: [what a picture shows]; before: [{ id, say }], feedback that the student has seen; re: { n, part, close }, the line that the student has just called misread, and whether the last picture shows it alone
+  function check(c, q, { units, shots, before = [], byHand, re }) {
+    const parts = units.flatMap(u => u.parts), ids = parts.map(p => p.id).join(", "), kinds = new Set(parts.map(p => p.kind)), said = units.flatMap(u => u.said || []);
     const what = u => {
       const name = units.length > 1 || q.separate ? `Part ${u.parts[0].id}: ` : "";
       const from = u.from || 1;
       return `${name}${name ? "l" : "L"}${u.lines > 1 ? `ines ${from} to ${from + u.lines - 1}` : `ine ${from}`}. New or changed: ${u.fresh.length ? u.fresh.join(", ") : "none"}.${u.where.map(x => " " + x).join("")}`
-        + (u.old.length ? `\nThe other lines are unchanged. Your last reading of them (it can contain errors):\n` + u.old.map(l => `${l.n} | ${l.part || "-"} | ${JUDGED[l.ok]} | ${l.text}`).join("\n") : "");
+        + (u.old.length ? `\nThe other lines are unchanged. Your last reading of them (it can contain errors)${u.old.some(l => l.anew) ? ". Where it is left out, read the line again as if for the first time, and write its row" : ""}:\n` + u.old.map(l => `${l.n} | ${l.part || "-"} | ${l.anew ? "- | -" : `${JUDGED[l.ok]} | ${l.text}`}`).join("\n") : "");
     };
     return [
-`You mark a practice exam in ${course(c)}. One student practises alone, with a digital pen.${c.conditions ? ` The conditions of the exam: ${c.conditions}.` : ""} The pictures show the student's handwriting. ${byHand ? "The student has just asked for feedback. An answer can still be unfinished." : "The student has only paused and has not asked for feedback. You look at the work silently, and you speak only if it is worth an interruption."}`,
+`You mark a practice exam in ${course(c)}. One student practises alone, with a digital pen.${c.conditions ? ` The conditions of the exam: ${c.conditions}.` : ""} The pictures show the student's handwriting. ${re ? `The student has just told you that you have read line ${re.n} wrong. Read it again, and then judge the work again.` : byHand ? "The student has just asked for feedback. An answer can still be unfinished." : "The student has only paused and has not asked for feedback. You look at the work silently, and you speak only if it is worth an interruption."}`,
 `${text(q)}
 ${parts.map(task).join("\n")}`,
 `CORRECT SOLUTION (only for you)
@@ -38,6 +39,10 @@ ${units.map(what).join("\n")}${before.length ? `\n\nEARLIER FEEDBACK that the st
 [`HOW TO CHECK`,
 `- Read what is really written, not what should be there. Look closely at signs, numbers, units, indices, accents and endings.`,
 `- Ignore what is crossed out. If a later line corrects an earlier one, the earlier line no longer counts: give it "open".`,
+said.length ? `- The student has told you that you have read something wrong:
+${said.map(l => `  Line ${l.n} does not say ${l.no.map(x => `"${x}"`).join(" and not ")}.${l.is ? ` The student about this line: "${l.is}".` : ""}`).join("\n")}
+  Look at such a line again, letter by letter and sign by sign${re && re.close ? ` (line ${re.n} is enlarged in the last picture)` : ""}, and compare it with the same letters and signs in the other lines. Never give one of these readings again. Believe what the student has said about the line. But if the student has not said what it says, do not simply write what the solution needs. If you can see nothing else there than a reading that is not allowed, give "unclear", and say in SAY what you see there, so that the student can write it again.` : "",
+re ? `- Judge line ${re.n}, and every line that depends on it, from the beginning. Your earlier feedback on part ${re.part} came from a wrong reading and is not valid any more. Do not apologise, and do not mention the old reading.` : "",
 parts.length > 1 ? `- The student may mix the parts and may leave out their numbers. Decide from the content which part a line belongs to.${units.some(u => u.where.length) ? " Lines in the space under a part usually belong to this part." : ""}` : "",
 `- Every correct answer counts, also if it differs from the solution above: another method, an equal form of a result (1/2 or 0.5), a synonym, another order, another good example. Work it out yourself before you call a line wrong.`,
 `- "wrong" is only for a mistake in what this question tests: a false statement, a wrong step, a wrong result, a wrong word or form where the form is the task. A line that goes on correctly with a wrong result from an earlier line is "right". Use "open" for a line that is unfinished (often the last one), a heading, a plan or a note, and "unclear" for a line that you cannot read with certainty. Never guess a mistake.`,
@@ -48,18 +53,19 @@ kinds.has("choice") ? `- In a part with options A, B, C ... the student marks a 
 kinds.has("blank") ? `- In a part with blanks, every blank counts on its own. Give a share of the points for each right blank. Notes beside it are free, but if a blank is wrong, look there for the first mistake.` : ""].filter(Boolean).join("\n"),
 byHand ? "" : [`WHEN TO SPEAK
 The student wants to think alone first. Decide for each part with writing whether feedback is shown now.
-"show" if at least one of these is true:
+"show" if at least one of these is true:${re ? `\n- It is part ${re.part}. The student is waiting for your answer there, so give it always "show".` : ""}
 - The answer of the part is complete, right or wrong.
 - A substantial piece of the work is done: the main step is finished, or the work so far is worth about half of the points or more.
 - There is an obvious mistake that should be fixed right away: you are certain about it, the line is finished, and the next steps will build on it.
 - The student has changed a line that your earlier feedback called wrong. Then say whether it is right now.
+- Your earlier feedback called a line wrong, but you see now that you have read it wrong. Then say what is true.
 "wait" in every other case, for example: the first lines, something that is only copied from the question, a heading or a plan, a step that has just started, a small slip in the line that is being written now. Also "wait" if the student has already seen feedback on this part and nothing important is new.
 If you are not sure, choose "wait". The student can ask for feedback at any time.`,
 kinds.has("choice") ? `A part with options is complete when one is chosen. Notes without a choice: "wait", unless an obvious mistake in them leads to a wrong choice.` : "",
 kinds.has("blank") ? `A part with blanks is complete when every blank is filled.` : ""].filter(Boolean).join("\n"),
 `REPLY
 Write only the following rows, without Markdown and without any other text.
-First one row for each new or changed line, in order. For an unchanged line only if your reading or your judgement of it changes:
+First one row for each line that is new or changed, or whose last reading is left out, in order. For another line only if your reading or your judgement of it changes:
 LINE number | part | right, wrong, open, unclear or question | what is written there, with formulas as LaTeX between $ signs
 Then, for each of the parts ${ids}, these three rows:
 PART part | empty, working or done | points that the answer would get now (from 0 to its maximum, steps of 0.5)${byHand ? "" : " | wait or show"}
@@ -120,9 +126,10 @@ notes(c),
   ].filter(Boolean).join("\n\n");
 
   // ---------------------------------------------------------------- an answer to a question that the student has written by hand
-  // place: "part 3.1" or "question 3"; shots: [what a picture shows]; under: where the question stands, if it is not clear; here, rest: what the last check has read; told: feedback; old: earlier questions
-  function question(c, q, { place, shots, under, seen, here, rest, told, old, sure }) {
-    const rows = list => list.map(l => `${l.n} | ${JUDGED[l.ok]} | ${l.text}`).join("\n");
+  // place: "part 3.1" or "question 3"; shots: [what a picture shows]; under: where the question stands, if it is not clear; here, rest: what the last check has read (no: the student has rejected this reading, is: what the student has said about it);
+  // told: feedback; old: earlier questions; redo: { no: [readings], is }, the question itself was read wrong
+  function question(c, q, { place, shots, under, seen, here, rest, told, old, sure, redo }) {
+    const rows = list => list.map(l => `${l.n} | ${!l.no ? `${JUDGED[l.ok]} | ${l.text}` : l.is ? `unclear | the student about it: "${l.is}"` : `unclear | the student says that it is not "${l.text}"`}`).join("\n");
     return [
 `You help a student who practises alone for an exam in ${course(c)}.${c.conditions ? ` The conditions of the exam: ${c.conditions}.` : ""} The student works on a practice exam with a digital pen, is stuck on something, and has written a question to you by hand on the paper.`,
 `${text(q)}
@@ -137,6 +144,8 @@ here.length ? `WHAT THE LAST CHECK HAS READ in ${place} (it can contain errors)\
 rest.length ? `WORK ON THE OTHER PARTS (also from the last check)\n${rest.map(x => `Part ${x.id}\n${rows(x.lines)}`).join("\n")}` : "",
 told.length ? `FEEDBACK that the student has seen\n${told.map(x => `${x.id}: ${x.say}`).join("\n")}` : "",
 old.length ? `EARLIER QUESTIONS of the student and your answers, the newest last\n${old.map(x => `Student: ${x.q || "(not readable)"}\nYou: ${x.a}`).join("\n\n")}` : "",
+redo ? `READ IT AGAIN
+You have already tried to read this question, and the student says that you have read it wrong. It does not say ${redo.no.map(x => `"${x || "(nothing)"}"`).join(" and not ")}.${redo.is ? ` The student says that the question is: "${redo.is}". Believe this.` : ""} Look at it again, letter by letter and sign by sign, and do not give one of these readings again. Do not apologise.` : "",
 `HOW TO ANSWER
 - Read the violet question first. It can be short or informal, or only a sign beside a line ("why?", "?"). Then its place, its arrows and its circles show what it is about. It can also go on from an earlier question.
 - The first sentence answers exactly what was asked. Then give the reason in small steps, and do not skip a step that a beginner could miss.
@@ -145,25 +154,28 @@ old.length ? `EARLIER QUESTIONS of the student and your answers, the newest last
 - Do not give away the final answer of a part, or the right option, if the student has neither found it nor opened the solution, unless the student asks for the answer or the solution. Everything on the way to it may be explained.
 - If the question or the work shows a mistake or a misunderstanding, say plainly what is wrong and what is true instead. Work it out yourself before you say that something is wrong.
 - If the question is about the course in general, answer it, and then say in one sentence where it is used here.
-- ${LINK}
+- ${LINK}${here.length ? `
+- The last check can have read a line wrong. If the student says so, or if the picture clearly shows something else than the reading above, go by the picture, say in the answer what the line really says, and add the row AGAIN at the end. The line is then checked again.` : ""}
 - Write ${tongue(c)}, or in the language of the question if it is another one, to the student ("you"), in simple words and short sentences, at most about 130 words. No greeting, no praise, no headings, no Markdown.
 - Write formulas as LaTeX between $ signs, also single symbols. A formula that needs room stands alone between $$ signs.`,
 `REPLY
 ${sure ? "Write" : `If the question clearly breaks off in the middle of a sentence, the student is probably still writing. Then reply only with the word WAIT. A short question, such as "why?", is complete.\nOtherwise write`} exactly this and no other text:
 ASKED the question as you read it, in one line
-ANSWER your answer; every step or paragraph is a line of its own
+ANSWER your answer; every step or paragraph is a line of its own${here.length ? `
+AGAIN the number of the line that the last check has read wrong; leave this row out if there is no such line` : ""}
 If you cannot read the question, write under ASKED what you can read, say under ANSWER which part you cannot read, and ask the student to write it again.`
     ].filter(Boolean).join("\n\n");
   }
-  function reply(all, unfinished) {
-    const t = String(all).trim(), m = /^[`*#>\s]*ASKED\b[*:\s]*([^]*?)\s[`*#>\s]*ANSWER\b[*:\s]*([^]*)$/.exec(t);
+  function reply(text, unfinished) {
+    const all = String(text), row = /(?:^|\n)[`*#>\s]*AGAIN\b([^\n]*)/.exec(all), again = row ? +(/\d+/.exec(row[1]) || [0])[0] : 0;      // the line that the last check has read wrong; this row should be the last one
+    const t = (row ? all.slice(0, row.index) + all.slice(row.index + row[0].length) : unfinished ? all.replace(/\n\s*AG?A?I?$/, "") : all).trim(), m = /^[`*#>\s]*ASKED\b[*:\s]*([^]*?)\s[`*#>\s]*ANSWER\b[*:\s]*([^]*)$/.exec(t);
     if (/^[`*"\s]*WAIT\b/.test(t) && t.length < 60) return { wait: true };
     let a = (m ? m[2] : unfinished || /^[`*#>\s]*ASKED\b/.test(t) ? "" : t).replace(/`{3}\s*$/, "").trim().slice(0, 2400);      // an answer in another form is still an answer
     a = a.replace(/\\\(\s*|\s*\\\)/g, "$").replace(/\\[[\]]/g, "$$$$").replace(/^#+ /gm, "");
     const last = X.tokens(a).at(-1);                    // a formula that is not finished yet
     if (last && last.t === "text") { const at = last.s.search(/\$\$|(?<![\\\w])\$(?=[^\s\d])/); if (at >= 0 && (unfinished || last.s.slice(at).startsWith("$$"))) a = a.slice(0, a.length - last.s.length + at); }
     a = a.replace(/\$\$[^$]+\$\$/g, f => f.replace(/\s+/g, " ")).replace(/\s*\n\s*/g, "\n").trim();      // from here on every line is a paragraph
-    return { q: m ? m[1].replace(/\s+/g, " ").trim().slice(0, 400) : "", a: linked(a) };
+    return { q: m ? m[1].replace(/\s+/g, " ").trim().slice(0, 400) : "", a: linked(a), again };
   }
 
   return { check, parse, renumber, hint, question, reply, tidy, linked, idOf, READY: "Reply with the single word: ready" };

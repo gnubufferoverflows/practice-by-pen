@@ -200,6 +200,16 @@ check("the summary", ("klausur-1: Klausur 1. Last worked on" in out, "2 points f
 out = pen("read", "zell-biologie-ubung", "klausur-1")
 for t in ("QUESTION 1: Die Zelle (6 points), about 2 min", "question-1-page-1.jpg", "1.1: complete, 2 of 2 points", "line 1, right, read as: Nukleus", "feedback: Richtig in Zeile 1.", "1.2: started, no feedback shown yet, has opened the solution", "line 2, WRONG", "Asked by hand", "answer: Darum. / So."):
     check("the report has: " + t, t in out)
+
+# what the AI has read wrong, and what the student has said about it
+saved["u"]["1"]["lines"] = [{"k": "a", "n": 1, "p": "1.1", "ok": 1, "text": "Nukleus", "no": ["Nukleon", "$N_u$"], "is": "Nukleus"}, {"k": "b", "n": 2, "p": "1.2", "ok": -2, "text": "xy", "no": ["xy"]}]
+saved["asks"]["1"][0]["no"] = ["wann?"]
+ask("PUT", B + "api/doc/klausur-1", saved)
+ask("PUT", B + "api/doc/klausur-1/log/1", {"v": 1, "u": "1", "c": [{"t": 1, "by": "hand", "told": ["1.1"], "parts": {"1.1": {"s": "working", "p": 0}}}, {"t": 2, "by": "wrong", "n": 1, "p": "1.1", "text": "Nukleon", "is": "Nukleus"}, {"t": 3, "by": "again", "told": ["1.1"], "parts": {"1.1": {"s": "done", "p": 2}}}, {"t": 4, "by": "ask", "q": "warum?"}, {"t": 5, "by": "wrong", "q": "wann?"}, {"t": 6, "by": "clear"}, {"t": 7, "by": "back"}]})
+out = pen("read", "zell-biologie-ubung", "klausur-1", "--history")
+for t in ("line 1, right, read as: Nukleus | the student: this does not say Nukleon and not $N_u$, but: Nukleus\n", "line 2, unclear, read as: xy | the student: this does not say xy\n", "warum? | the student: this does not say wann?\n", ", line 1 as: Nukleon | the student: Nukleus\n", ", a question by hand as: wann?\n", "(after READ WRONG): 1.1 complete 2\n"):
+    check("about wrong readings, the report has: " + t.strip(), t in out)
+check("the history", [x.split()[0] for x in out.split("Asked by hand")[1].splitlines()[2:] if x.strip()][:6], ["Check", "READ", "Check", "READ", "Cleared", "Brought"])
 check("a sheet as a picture", "1 strokes" in pen("ink", str(folder / "work/klausur-1/ink/1.2-1.json"), "--out", str(TMP / "ink.png")) and (TMP / "ink.png").read_bytes()[:4] == b"\x89PNG")
 
 # ---------- one file ----------

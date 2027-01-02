@@ -77,7 +77,7 @@ python pen.py serve --open        in the background, or started by the student
 python pen.py wait                waits for the first request
 ```
 
-The page then sends nothing by itself. When the student presses **Check now** or writes a question with the violet pen, `wait` ends and tells you where the request is: a text and pictures. Read the text, look at every picture, write the reply into the file that it names, exactly in the form that the request asks for, and run `python pen.py answer ID`. This sends the reply and waits for the next request.
+The page then sends nothing by itself. When the student presses **Check now** or **You read it wrong**, or writes a question with the violet pen, `wait` ends and tells you where the request is: a text and pictures. Read the text, look at every picture, write the reply into the file that it names, exactly in the form that the request asks for, and run `python pen.py answer ID`. This sends the reply and waits for the next request.
 
 - After 8 minutes without a request `wait` ends. Run it again as long as the student works. `--minutes 1.5` makes it shorter, if your commands may not run that long.
 - The student sees "Nobody answers in the chat now" when nobody waits.

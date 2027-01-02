@@ -174,8 +174,8 @@ touch-action:pan-x pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-w
 header .pts{margin-left:auto;color:var(--soft);font-size:14.5px;font-variant-numeric:tabular-nums}
 .say{margin:4px 0 0;font-size:15.5px;overflow-wrap:break-word}.say p{margin:0 0 4px}
 .say .read{font-size:14.5px;color:var(--soft)}
-.acts{display:flex;margin-left:-8px}
-.acts button{padding:0 8px;font-size:14.5px;color:var(--blue);font-weight:550}
+.acts{display:flex;flex-wrap:wrap;margin-left:-6px}
+.acts button{padding:0 6px;font-size:14.5px;color:var(--blue);font-weight:550;white-space:nowrap}
 .acts button[aria-expanded=true]{text-decoration:underline;text-underline-offset:4px}
 .box{margin:6px 0 8px;padding:10px 14px;background:var(--wash);border-radius:10px;font-size:15px;overflow-wrap:break-word}
 .box>b:first-child{display:block;font-size:14px;color:var(--soft)}
@@ -187,6 +187,17 @@ header .pts{margin-left:auto;color:var(--soft);font-size:14.5px;font-variant-num
 .box pre,.box code,.say code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:.92em}
 .box figure{margin:8px 0;text-align:center}.box figure img,.box img.fig{max-width:100%;height:auto;background:#fff;border-radius:6px}.box .sized{width:100%!important}.box figcaption{font-size:14px;color:var(--soft)}
 .box .verse{margin-left:16px}.box .key{display:none}
+.lines{padding-bottom:4px}
+.line{display:flex;align-items:center;gap:12px;width:calc(100% + 16px);margin:0 -8px;padding:5px 8px;border-radius:0;text-align:left;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.lines>b+.line{margin-top:6px}
+.line>b{flex:none;min-width:17px;text-align:right;color:var(--soft);font-weight:600;font-variant-numeric:tabular-nums}
+@media(hover:hover){.line:hover{background:light-dark(#e6ebfa,#3a3f52)}}
+.words{display:flex;flex-wrap:wrap;gap:8px}
+.lines>.words{margin:0;padding:8px 0;background:none;border-top:1px solid var(--line);border-radius:0}.lines>.words:first-child{border:0}
+.words label{flex:1 0 100%;font-weight:600;font-size:14.5px}
+.words input{display:block;width:100%;min-height:44px;margin-top:4px;padding:0 10px;border:1px solid var(--soft);border-radius:8px;background:var(--bar);font-size:16px;font-weight:400}
+.words button{flex:none;align-self:center;padding:0 14px;border:1px solid var(--blue);color:var(--blue);font-weight:600}
+.words p{flex:1 1 130px;margin:0;align-self:center;color:var(--soft);font-size:14px;line-height:1.35}
 .ref{min-height:0;min-width:1.45em;margin:0 1px;padding:0 4px;border-radius:6px;background:var(--wash);color:var(--blue);font-weight:650;font-variant-numeric:tabular-nums;line-height:1.35}
 .box .ref{background:var(--bar)}
 @media(hover:hover){.ref:hover{background:var(--blue);color:var(--on-blue)}}
@@ -256,7 +267,7 @@ body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"ba
 .folded #notes{height:auto;overflow:hidden;padding-bottom:0}.folded #notes>:not(#head){display:none!important}.folded #head{border:0}.folded #fold svg{transform:rotate(180deg)}
 #stack{padding-top:14px;gap:14px}
 #toast{bottom:calc(31vh + 24px)}
-body:not(.folded) #notes:has(#asks .asked[open]){height:clamp(150px,46vh,480px)}
+body:not(.folded) #notes:has(#asks .asked[open],.lines:not([hidden])){height:clamp(150px,46vh,480px)}
 body.wide:not(.folded) #notes{height:56vh}
 }
 @media(max-width:800px){#bar{gap:0 4px;padding:2px 8px}#tabs{max-width:240px}#tabs button{width:34px}#tabs i{left:7px;right:7px}.tool{width:40px}#ask{width:40px;padding:0}#ask span{display:none}#zoom{min-width:46px}#bar select{max-width:46vw}}
@@ -324,6 +335,7 @@ body.wide:not(.folded) #notes{height:56vh}
   <label class="switch"><input type="checkbox" role="switch" id="finger"> Write with a finger, too</label>
   <p>The pen writes, a finger or the wheel moves the page. The other end of the pen or its side button erases.</p>
   <p>Are you stuck? Press Ask and write a question on the page. Violet ink is not part of your answer.</p>
+  <p>Was your handwriting read wrong? Press “You read it wrong” under the feedback and tap the line. It is read and checked again.</p>
   <div class="pair"><span id="coach"></span><button id="change">Change</button></div>
   <div class="pair"><span>Your work as a file</span><button id="pdf">Save as PDF</button></div>
   <p>Saved for you and your AI: your writing, the feedback, your questions with the answers, and the time for each question.</p>

@@ -26,7 +26,7 @@ HOW TO CHECK
 
 REPLY
 Write only the following rows, without Markdown and without any other text.
-First one row for each new or changed line, in order. For an unchanged line only if your reading or your judgement of it changes:
+First one row for each line that is new or changed, or whose last reading is left out, in order. For another line only if your reading or your judgement of it changes:
 LINE number | part | right, wrong, open, unclear or question | what is written there, with formulas as LaTeX between $ signs
 Then, for each of the parts 1.1, 1.2, these three rows:
 PART part | empty, working or done | points that the answer would get now (from 0 to its maximum, steps of 0.5)

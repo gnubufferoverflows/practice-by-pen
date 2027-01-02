@@ -29,7 +29,7 @@ function answer(text) {
   const auto = /WHEN TO SPEAK/.test(text), ids = /each of the parts (.+?), these three rows/.exec(text)[1].split(", "), rows = [], at = {};
   for (const m of text.matchAll(/Lines? (\d+)(?: to (\d+))? stands? (?:in the space under|on the printed text of) part (\d+(?:\.\d+|[a-z])?)/g)) for (let n = +m[1]; n <= +(m[2] || m[1]); n++) at[n] = m[3];
   for (const m of text.matchAll(/^(?:Part ([\w.]+): )?[Ll]ines? (\d+)(?: to (\d+))?\. New or changed: ([\d, ]+|none)\./gm)) for (const n of m[4] === "none" ? [] : m[4].split(", ")) rows.push(`LINE ${n} | ${m[1] || at[n] || ids[0]} | right | text of line ${n}`);
-  const known = rows.concat([...text.matchAll(/^\d+ (\| [\w.]+ \| \w+ \|)/gm)].map(m => m[1]));
+  const known = rows.concat([...text.matchAll(/^\d+ (\| [\w.]+ \| [\w-]+ \|)/gm)].map(m => m[1]));
   for (const id of ids) { const seen = known.some(r => r.includes(`| ${id} |`)); rows.push(`PART ${id} | ${seen ? "working | 3" : "empty | 0"}${auto ? (seen ? " | show" : " | wait") : ""}`); if (!auto || seen) rows.push(seen ? "SAY The start is right." : "SAY -", seen ? "HINT What comes next?" : "HINT -"); }
   return rows.join("\n");
 }

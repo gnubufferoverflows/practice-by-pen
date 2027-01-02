@@ -15,6 +15,12 @@ You give your course material to the AI agent you already use. The agent follows
 
 Feedback comes when a good part of your answer is done, or when something is clearly wrong. It does not interrupt you after every word. If the agent in your own chat gives the feedback, it starts when you press **Check now**, unless you switch on **Automatic feedback**.
 
+### Did the AI misread you? Tell it
+
+![A student works out a mass in three lines. The AI reads 1.5 as 15 and marks the second line as wrong. The student presses "You read it wrong" and taps the line. The AI reads it again, now with the decimal point, and the answer is marked as right.](docs/media/wrong.gif)
+
+Under the feedback, press **You read it wrong** and tap the line. The AI looks at it again, enlarged, and checks your work again. If it still cannot read the line, you can type what it says. The same button stands under the answer to a question that you wrote by hand.
+
 ### Stuck? Write your question on the paper
 
 ![A student fills in Spanish verbs, takes the violet pen, and writes "why not viví?" below the sentence. The answer appears beside the paper.](docs/media/ask.gif)
@@ -57,7 +63,7 @@ Ask your AI for versions B, C and D of an exam: the same questions with other nu
 ### Good to know
 
 - **Your things stay with you.** When the page runs on your computer, the exams, your material and your handwriting stay in the folder `courses/`. With a hosted page, the exams and your handwriting are stored privately with that service. For feedback, pictures of the page go to the AI that you chose, and the page asks you before the first one.
-- **The AI can be wrong.** It can misread handwriting or make a mistake. The page shows how it read a line, so you can see when that happened. The exams are written by an AI as well: if something looks odd, ask.
+- **The AI can be wrong.** It can misread handwriting or make a mistake. The page shows how it read a line, so you can see when that happened, and **You read it wrong** lets it try again. The exams are written by an AI as well: if something looks odd, ask.
 - **It is for practice.** Do not use it for work that is graded, unless your rules allow it.
 
 ## For agents

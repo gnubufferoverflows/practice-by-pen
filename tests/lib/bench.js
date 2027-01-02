@@ -46,6 +46,7 @@ function server(course, built) {
 //   mode    right | wrong | odd | the code of an error        reply    the answer to a question by hand
 //   when    "wait": the AI does not want to speak yet          done     the AI calls every part finished
 //   cached  true: a read gives a copy that the storage has not confirmed, as when it cannot be reached
+//   text    (n, request) => how the AI reads line n
 //   asked   all requests so far { text, blobs, tier }
 const PACE = k => k ? `{ const k = ${k}, T = window.setTimeout.bind(window), D = Date.now.bind(Date), t0 = D(); window.setTimeout = (f, ms = 0, ...a) => T(f, ms / k, ...a); Date.now = () => Math.round(t0 + (D() - t0) * k); }` : "";      // the clock of the page runs faster, so that a test does not wait for the pauses
 const HOST = (o = {}) => `
@@ -66,8 +67,8 @@ window.H = { reply: "ASKED what is a stroma?\\nANSWER The fluid **around** the t
   H.answer = text => {                                  // an answer in the agreed form for everything that is new
     const auto = /WHEN TO SPEAK/.test(text), ids = /each of the parts (.+?), these three rows/.exec(text)[1].split(", "), rows = [], at = {};
     for (const m of text.matchAll(/Lines? (\\d+)(?: to (\\d+))? stands? (?:in the space under|on the printed text of) part (\\d+(?:\\.\\d+|[a-z])?)/g)) for (let n = +m[1]; n <= +(m[2] || m[1]); n++) at[n] = m[3];
-    for (const m of text.matchAll(/^(?:Part ([\\w.]+): )?[Ll]ines? (\\d+)(?: to (\\d+))?\\. New or changed: ([\\d, ]+|none)\\./gm)) for (const n of m[4] === "none" ? [] : m[4].split(", ")) rows.push("LINE " + n + " | " + (m[1] || H.part || at[n] || ids[0]) + " | " + (H.mode === "wrong" && +n === (H.bad || 2) ? "wrong" : H.q && [].concat(H.q).includes(+n) ? "question" : "right") + " | text of line " + n);
-    const known = H.forget ? rows : rows.concat([...text.matchAll(/^\\d+ (\\| [\\w.]+ \\| \\w+ \\|)/gm)].map(m => m[1]));
+    for (const m of text.matchAll(/^(?:Part ([\\w.]+): )?[Ll]ines? (\\d+)(?: to (\\d+))?\\. New or changed: ([\\d, ]+|none)\\./gm)) for (const n of m[4] === "none" ? [] : m[4].split(", ")) rows.push("LINE " + n + " | " + (m[1] || H.part || at[n] || ids[0]) + " | " + (H.mode === "wrong" && +n === (H.bad || 2) ? "wrong" : H.q && [].concat(H.q).includes(+n) ? "question" : "right") + " | " + (H.text ? H.text(+n, text) : "text of line " + n));
+    const known = H.forget ? rows : rows.concat([...text.matchAll(/^\\d+ (\\| [\\w.]+ \\| [\\w-]+ \\|)/gm)].map(m => m[1]));
     for (const id of ids) { const seen = known.some(r => r.includes("| " + id + " |")), bad = rows.some(r => r.includes("| " + id + " | wrong")), say = !auto || (seen && H.when !== "wait"); rows.push("PART " + id + " | " + (seen ? (bad ? "working | " + (H.few ? 0 : 1) : H.done ? "done | 99" : "working | " + (H.few ? 0.5 : H.points ?? 3)) : "empty | 0") + (auto ? (say ? " | show" : " | wait") : "")); if (say) rows.push("SAY " + (seen ? (bad ? "Line " + (H.bad || 2) + ": this is not right yet." : "The start is right. The second reason is missing.") : "-"), "HINT " + (seen ? "What comes after the first step?" : "Start with the definition.")); }
     return rows.join("\\n"); };
   const sample = async (text, opt = {}) => {
